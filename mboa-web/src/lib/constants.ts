@@ -4,6 +4,13 @@
 export const APP_NAME = "Mboa";
 export const APP_SLOGAN = "Ton premier ami dans une nouvelle ville";
 
+// Domaine de production, utilisé par metadataBase (layout.tsx), le sitemap
+// et robots.txt. NEXT_PUBLIC_SITE_URL permet de pointer vers un domaine
+// personnalisé sans toucher au code le jour où un tel domaine est branché
+// sur le projet Vercel (actuellement mboa-web.vercel.app uniquement).
+export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://mboa-web.vercel.app").replace(/\/$/, "");
+
+
 export const DEFAULT_VILLE = "Sangmelima";
 export const DEFAULT_LAT = 2.9333;
 export const DEFAULT_LNG = 11.9833;
