@@ -17,16 +17,31 @@ const STATIC_ROUTES: { path: string; priority: number; changeFrequency: "daily" 
 ];
 
 // Client anonyme dédié : pas besoin des cookies de session (lib/supabase/server.ts)
-// pour un sitemap, qui ne doit lister que du contenu public.
+// pour un sitemap, qui ne doit lister que du contenu public. Retourne null
+// si les clés manquent (ex. déploiement Preview sans NEXT_PUBLIC_SUPABASE_*,
+// configurées ici uniquement pour Production sur Vercel) plutôt que de
+// laisser createClient lever "supabaseUrl is required." — une exception non
+// rattrapée dans ce fichier fait planter next build dans son ensemble, bien
+// au-delà du sitemap lui-même (vu en Preview sur la PR qui l'a introduit).
 function clientPublic() {
-  return createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-  );
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !anonKey) return null;
+  return createClient(url, anonKey);
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const staticEntries: MetadataRoute.Sitemap = STATIC_ROUTES.map(({ path, priority, changeFrequency }) => ({
+    url: `${SITE_URL}${path}`,
+    changeFrequency,
+    priority,
+  }));
+
   const supabase = clientPublic();
+  if (!supabase) {
+    console.error("sitemap: NEXT_PUBLIC_SUPABASE_URL/ANON_KEY manquantes, sitemap limité aux pages statiques");
+    return staticEntries;
+  }
 
   // Même filtre que partout ailleurs sur le site (voir lib/data/logements.ts,
   // lib/data/articles.ts) : seules les annonces publiées et disponibles
@@ -45,12 +60,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ]);
   if (erreurLogements) console.error("sitemap: échec requête logements", erreurLogements);
   if (erreurArticles) console.error("sitemap: échec requête articles", erreurArticles);
-
-  const staticEntries: MetadataRoute.Sitemap = STATIC_ROUTES.map(({ path, priority, changeFrequency }) => ({
-    url: `${SITE_URL}${path}`,
-    changeFrequency,
-    priority,
-  }));
 
   const logementEntries: MetadataRoute.Sitemap = (logements ?? []).map((l) => ({
     url: `${SITE_URL}/logements/${l.id}`,
