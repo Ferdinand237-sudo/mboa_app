@@ -5,6 +5,7 @@ import { Header } from "@/components/layout/header";
 import { ConditionalFooter } from "@/components/layout/conditional-footer";
 import { InstallPrompt } from "@/components/layout/install-prompt";
 import { ReferralCapture } from "@/components/layout/referral-capture";
+import { SITE_URL } from "@/lib/constants";
 
 const poppins = Poppins({
   variable: "--font-poppins",
@@ -12,13 +13,32 @@ const poppins = Poppins({
   weight: ["400", "500", "600", "700", "800"],
 });
 
+const TITLE_DEFAUT = "Mboa — Ton premier ami dans une nouvelle ville";
+const DESCRIPTION_DEFAUT =
+  "Mboa aide les étudiants à trouver un logement et à acheter/vendre des équipements à Sangmelima, avant même d'arriver en ville.";
+
 export const metadata: Metadata = {
+  // Indispensable pour que les URLs relatives (OpenGraph, canonical, sitemap)
+  // se résolvent vers le bon domaine plutôt que localhost en production.
+  metadataBase: new URL(SITE_URL),
   title: {
-    default: "Mboa — Ton premier ami dans une nouvelle ville",
+    default: TITLE_DEFAUT,
     template: "%s | Mboa",
   },
-  description:
-    "Mboa aide les étudiants à trouver un logement et à acheter/vendre des équipements à Sangmelima, avant même d'arriver en ville.",
+  description: DESCRIPTION_DEFAUT,
+  openGraph: {
+    title: TITLE_DEFAUT,
+    description: DESCRIPTION_DEFAUT,
+    url: "/",
+    siteName: "Mboa",
+    locale: "fr_FR",
+    type: "website",
+  },
+  twitter: {
+    card: "summary",
+    title: TITLE_DEFAUT,
+    description: DESCRIPTION_DEFAUT,
+  },
   // "Ajouter à l'écran d'accueil" (iOS) : sans ça Safari propose l'icône par
   // défaut au lieu du logo Mboa. Le nom affiché sous l'icône vient de
   // appleWebApp.title, indépendamment du manifest (lu uniquement par Chrome).
@@ -30,6 +50,14 @@ export const metadata: Metadata = {
   icons: {
     apple: "/apple-touch-icon.png",
   },
+  // Balise <meta name="google-site-verification" content="..."> générée
+  // par Google Search Console (étape de vérification de propriété).
+  // Variable d'env plutôt que codée en dur : se configure depuis Vercel
+  // sans nouveau déploiement de code, et reste vide (balise omise) tant
+  // qu'elle n'est pas définie.
+  ...(process.env.GOOGLE_SITE_VERIFICATION
+    ? { verification: { google: process.env.GOOGLE_SITE_VERIFICATION } }
+    : {}),
 };
 
 export const viewport: Viewport = {
