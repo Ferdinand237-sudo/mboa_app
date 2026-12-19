@@ -81,7 +81,7 @@ export function AnnonceCard({
     <div data-tour={premiere ? "gestion-annonce" : undefined} className="rounded-mboa-lg bg-mboa-card p-3 shadow-sm">
       <Link href={detailHref} className="flex items-center gap-3">
         <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-[10px] bg-gradient-to-br from-mboa-primary to-mboa-primary-light">
-          <Photo src={item.photos[0]} alt={item.titre} />
+          <Photo src={item.photos[0]} alt={item.titre} optimized={item.photosV2[0]} />
         </div>
         <div className="min-w-0 flex-1">
           <p className="truncate text-[13px] font-bold text-mboa-text">{item.titre}</p>

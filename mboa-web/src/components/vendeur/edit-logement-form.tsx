@@ -3,6 +3,8 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { uploadImage } from "@/lib/upload-image";
+import type { StoredImage } from "@/lib/image-config";
 import { PhotoPicker, type PhotoItem } from "@/components/vendeur/photo-picker";
 import { ResultBanner } from "@/components/vendeur/result-banner";
 import { SaveIcon } from "@/components/ui/icons";
@@ -20,6 +22,9 @@ export function EditLogementForm({ logement }: { logement: LogementAModifier }) 
   const [selectedType, setSelectedType] = useState(logement.type);
   const [selectedEquipements, setSelectedEquipements] = useState<string[]>(logement.equipements);
   const [existingPhotos, setExistingPhotos] = useState<string[]>(logement.photos);
+  // Aligné index par index sur existingPhotos (voir image-config.ts) : null
+  // pour une photo publiée avant le pipeline optimisé.
+  const [existingPhotosV2, setExistingPhotosV2] = useState<(StoredImage | null)[]>(logement.photosV2);
   const [newPhotos, setNewPhotos] = useState<{ file: File; preview: string }[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -41,6 +46,7 @@ export function EditLogementForm({ logement }: { logement: LogementAModifier }) 
   function supprimerPhoto(index: number) {
     if (index < existingPhotos.length) {
       setExistingPhotos((prev) => prev.filter((_, i) => i !== index));
+      setExistingPhotosV2((prev) => prev.filter((_, i) => i !== index));
     } else {
       const i = index - existingPhotos.length;
       setNewPhotos((prev) => prev.filter((_, j) => j !== i));
@@ -84,14 +90,19 @@ export function EditLogementForm({ logement }: { logement: LogementAModifier }) 
 
     try {
       const timestamp = Date.now();
-      const nouvellesUrls = await Promise.all(
+      // Double upload, voir le même commentaire dans form-logement.tsx :
+      // ancien pipeline sur le chemin critique (photos), nouveau en
+      // best-effort (photos_v2).
+      const nouvelles = await Promise.all(
         newPhotos.map(async ({ file }, i) => {
           const fileName = `${user.id}/${timestamp}_${i}.jpg`;
           const { error: uploadError } = await supabase.storage
             .from(BUCKET_LOGEMENTS)
             .upload(fileName, file, { upsert: true });
           if (uploadError) throw uploadError;
-          return supabase.storage.from(BUCKET_LOGEMENTS).getPublicUrl(fileName).data.publicUrl;
+          const url = supabase.storage.from(BUCKET_LOGEMENTS).getPublicUrl(fileName).data.publicUrl;
+          const v2 = await uploadImage(file, "logements", user.id).catch(() => null);
+          return { url, v2 };
         }),
       );
 
@@ -103,7 +114,8 @@ export function EditLogementForm({ logement }: { logement: LogementAModifier }) 
           type: selectedType,
           prix: prixNum,
           surface: surface.trim() ? parseFloat(surface.trim()) : null,
-          photos: [...existingPhotos, ...nouvellesUrls],
+          photos: [...existingPhotos, ...nouvelles.map((n) => n.url)],
+          photos_v2: [...existingPhotosV2, ...nouvelles.map((n) => n.v2)],
           equipements: selectedEquipements,
           quartier: quartier.trim(),
         })

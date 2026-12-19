@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { parseStoredImageArr, type StoredImage } from "@/lib/image-config";
 
 // Miroir de _chargerPermissions (publier_screen.dart) / _charger (gestion_screen.dart) :
 // un compte vendeur peut avoir un ou deux sous-rôles combinés.
@@ -33,6 +34,7 @@ export type MonLogement = {
   titre: string;
   prix: number;
   photos: string[];
+  photosV2: (StoredImage | null)[];
   statut: string;
   statutModeration: string;
   boosted: boolean;
@@ -43,6 +45,7 @@ export type MonArticle = {
   titre: string;
   prix: number;
   photos: string[];
+  photosV2: (StoredImage | null)[];
   statut: string;
   statutModeration: string;
   boosted: boolean;
@@ -58,14 +61,14 @@ export async function getMesAnnonces(
     permissions.peutLogement
       ? supabase
           .from("logements")
-          .select("id, titre, prix, photos, statut, statut_moderation, boosted")
+          .select("id, titre, prix, photos, photos_v2, statut, statut_moderation, boosted")
           .eq("proprietaire_id", userId)
           .order("date_publication", { ascending: false })
       : Promise.resolve({ data: [] }),
     permissions.peutArticle
       ? supabase
           .from("articles")
-          .select("id, titre, prix, photos, statut, statut_moderation, boosted")
+          .select("id, titre, prix, photos, photos_v2, statut, statut_moderation, boosted")
           .eq("vendeur_id", userId)
           .order("date_publication", { ascending: false })
       : Promise.resolve({ data: [] }),
@@ -76,6 +79,7 @@ export async function getMesAnnonces(
     titre: string | null;
     prix: number | null;
     photos: string[] | null;
+    photos_v2: unknown;
     statut: string | null;
     statut_moderation: string | null;
     boosted: boolean | null;
@@ -87,6 +91,7 @@ export async function getMesAnnonces(
       titre: r.titre ?? "",
       prix: r.prix ?? 0,
       photos: r.photos ?? [],
+      photosV2: parseStoredImageArr(r.photos_v2),
       statut: r.statut ?? "disponible",
       statutModeration: r.statut_moderation ?? "publie",
       boosted: r.boosted === true,
@@ -108,13 +113,14 @@ export type LogementAModifier = {
   quartier: string | null;
   equipements: string[];
   photos: string[];
+  photosV2: (StoredImage | null)[];
 };
 
 export async function getLogementAModifier(id: string, userId: string): Promise<LogementAModifier | null> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("logements")
-    .select("id, titre, description, type, prix, surface, quartier, equipements, photos, proprietaire_id")
+    .select("id, titre, description, type, prix, surface, quartier, equipements, photos, photos_v2, proprietaire_id")
     .eq("id", id)
     .single();
 
@@ -130,6 +136,7 @@ export async function getLogementAModifier(id: string, userId: string): Promise<
     quartier: data.quartier ?? null,
     equipements: data.equipements ?? [],
     photos: data.photos ?? [],
+    photosV2: parseStoredImageArr(data.photos_v2),
   };
 }
 
@@ -143,6 +150,7 @@ export type ArticleAModifier = {
   negociable: boolean;
   accepteAvis: boolean;
   photos: string[];
+  photosV2: (StoredImage | null)[];
   ville: string[];
 };
 
@@ -150,7 +158,7 @@ export async function getArticleAModifier(id: string, userId: string): Promise<A
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("articles")
-    .select("id, titre, description, categorie, etat, prix, negociable, accepte_avis, photos, ville, vendeur_id")
+    .select("id, titre, description, categorie, etat, prix, negociable, accepte_avis, photos, photos_v2, ville, vendeur_id")
     .eq("id", id)
     .single();
 
@@ -166,6 +174,7 @@ export async function getArticleAModifier(id: string, userId: string): Promise<A
     negociable: data.negociable === true,
     accepteAvis: data.accepte_avis === true,
     photos: data.photos ?? [],
+    photosV2: parseStoredImageArr(data.photos_v2),
     ville: data.ville ?? [],
   };
 }

@@ -4,6 +4,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { createClient } from "@/lib/supabase/client";
+import { uploadImage } from "@/lib/upload-image";
 import { validateTelephone } from "@/lib/utils/validators";
 import { TextField, FieldLabel } from "@/components/ui/text-field";
 import { PersonIcon, PhoneIcon, CameraIcon } from "@/components/ui/icons";
@@ -76,15 +77,22 @@ export function EditProfilForm({ user }: { user: UserModel }) {
     }
 
     try {
-      const updates: Record<string, string> = {
+      const updates: Record<string, unknown> = {
         nom: nom.trim(),
         telephone: telephone.trim(),
       };
+      // Double upload, voir le même commentaire dans form-logement.tsx :
+      // ancien pipeline sur le chemin critique (photo_url/photo_commerce,
+      // lus par l'app mobile), nouveau en best-effort (_v2).
       if (photoProfilFile) {
         updates.photo_url = await uploadPhoto(photoProfilFile, BUCKET_PROFILS, authUser.id);
+        updates.photo_url_v2 = await uploadImage(photoProfilFile, "profils", authUser.id).catch(() => null);
       }
       if (photoCouvertureFile) {
         updates.photo_commerce = await uploadPhoto(photoCouvertureFile, BUCKET_BOUTIQUES, authUser.id);
+        updates.photo_commerce_v2 = await uploadImage(photoCouvertureFile, "boutiques", authUser.id).catch(
+          () => null,
+        );
       }
       const { error: updateError } = await supabase.from("users").update(updates).eq("id", authUser.id);
       if (updateError) throw updateError;

@@ -11,7 +11,7 @@ export function HomeArticleCard({ article }: { article: ArticleModel }) {
       className="flex flex-col overflow-hidden rounded-mboa-lg bg-mboa-card shadow-sm transition-shadow hover:shadow-md"
     >
       <div className="relative aspect-[1.4/1] w-full overflow-hidden bg-gradient-to-br from-mboa-secondary/30 to-mboa-accent/20">
-        <Photo src={photoPrincipale(article.photos)} alt={article.titre} />
+        <Photo src={photoPrincipale(article.photos)} alt={article.titre} optimized={article.photosV2[0]} />
         {article.boosted && (
           <span className="absolute left-2 top-2 rounded-mboa-full bg-mboa-boost px-2 py-0.5 text-[9px] font-bold text-white">
             🔥

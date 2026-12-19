@@ -12,7 +12,7 @@ export function HomeLogementCard({ logement }: { logement: LogementModel }) {
       className="flex flex-col overflow-hidden rounded-mboa-lg bg-mboa-card shadow-sm transition-shadow hover:shadow-md"
     >
       <div className="relative aspect-[1.4/1] w-full overflow-hidden bg-gradient-to-br from-mboa-primary to-mboa-primary-light">
-        <Photo src={photoPrincipale(logement.photos)} alt={logement.titre} />
+        <Photo src={photoPrincipale(logement.photos)} alt={logement.titre} optimized={logement.photosV2[0]} />
         {logement.boosted && (
           <span className="absolute left-2 top-2 rounded-mboa-full bg-mboa-boost px-2 py-0.5 text-[9px] font-bold text-white">
             🔥 Boost

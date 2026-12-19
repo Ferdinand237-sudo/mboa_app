@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import { UploadedImage } from "@/components/ui/uploaded-image";
+import type { StoredImage } from "@/lib/image-config";
 
 const SEUIL_FERMETURE_PX = 100;
 
@@ -11,11 +13,16 @@ const SEUIL_FERMETURE_PX = 100;
 // si plusieurs photos.
 export function ImageLightbox({
   photos,
+  photosV2,
   alt,
   initialIndex,
   onClose,
 }: {
   photos: string[];
+  // Variantes optimisées (voir image-config.ts), alignées index par index
+  // sur `photos` ; absent/incomplet pour les photos publiées avant ce
+  // pipeline, d'où le repli sur photos[index] (voir rendu ci-dessous).
+  photosV2?: (StoredImage | null)[];
   alt: string;
   initialIndex: number;
   onClose: () => void;
@@ -119,7 +126,11 @@ export function ImageLightbox({
         onTouchEnd={onTouchEnd}
         style={{ transform: `translateY(${dragY}px)`, transition: isDragging ? "none" : "transform 0.2s" }}
       >
-        <Image src={photos[index]} alt={alt} fill sizes="100vw" className="object-contain" />
+        {photosV2?.[index] ? (
+          <UploadedImage image={photosV2[index]!} alt={alt} fill sizes="100vw" className="absolute inset-0 h-full w-full object-contain" />
+        ) : (
+          <Image src={photos[index]} alt={alt} fill sizes="100vw" className="object-contain" />
+        )}
       </div>
     </div>
   );

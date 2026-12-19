@@ -12,12 +12,16 @@ export function UploadedImage({
   sizes = "(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw",
   className,
   priority,
+  fill,
 }: {
   image: StoredImage;
   alt: string;
   sizes?: string;
   className?: string;
   priority?: boolean;
+  // Même convention que next/image : étire l'image en position absolute
+  // dans un parent position:relative, au lieu de ses dimensions propres.
+  fill?: boolean;
 }) {
   const srcSet = image.variants.map((v) => `${getPublicImageUrl(v.path)} ${v.width}w`).join(", ");
   const fallback = getPublicImageUrl(pickVariant(image, 1080).path);
@@ -33,7 +37,9 @@ export function UploadedImage({
       alt={alt}
       loading={priority ? "eager" : "lazy"}
       decoding="async"
-      className={className ?? "h-full w-full object-cover"}
+      className={
+        className ?? (fill ? "absolute inset-0 h-full w-full object-cover" : "h-full w-full object-cover")
+      }
     />
   );
 }

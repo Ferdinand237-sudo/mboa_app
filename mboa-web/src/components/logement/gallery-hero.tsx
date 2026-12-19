@@ -4,16 +4,19 @@ import { useEffect, useState } from "react";
 import { Photo } from "@/components/ui/photo";
 import { ImageLightbox } from "@/components/ui/image-lightbox";
 import { StampDejaLoue } from "@/components/ui/stamp-deja-loue";
+import type { StoredImage } from "@/lib/image-config";
 
 // Miroir de _buildGalerie (logement_detail_screen.dart / article_detail_screen.dart) :
 // carrousel plein écran avec défilement automatique et compteur.
 export function GalleryHero({
   photos,
+  photosV2,
   alt,
   boosted,
   estLoue,
 }: {
   photos: string[];
+  photosV2?: (StoredImage | null)[];
   alt: string;
   boosted?: boolean;
   estLoue?: boolean;
@@ -37,7 +40,7 @@ export function GalleryHero({
         aria-label="Agrandir la photo"
         className="relative block h-[280px] w-full overflow-hidden rounded-b-[32px] bg-gradient-to-br from-mboa-primary-dark via-mboa-primary to-mboa-primary-light sm:h-[380px]"
       >
-        <Photo src={photos[index]} alt={alt} />
+        <Photo src={photos[index]} alt={alt} optimized={photosV2?.[index]} />
 
         {photos.length > 1 && (
           <div className="absolute bottom-4 right-4 rounded-mboa-full bg-black/50 px-3 py-1 text-[11px] font-semibold text-white">
@@ -59,7 +62,13 @@ export function GalleryHero({
       </button>
 
       {lightboxOpen && photos.length > 0 && (
-        <ImageLightbox photos={photos} alt={alt} initialIndex={index} onClose={() => setLightboxOpen(false)} />
+        <ImageLightbox
+          photos={photos}
+          photosV2={photosV2}
+          alt={alt}
+          initialIndex={index}
+          onClose={() => setLightboxOpen(false)}
+        />
       )}
     </>
   );

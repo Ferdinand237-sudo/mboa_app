@@ -44,3 +44,39 @@ export function pickVariant(image: StoredImage, targetWidth: number): StoredImag
     image.variants.find((v) => v.width >= targetWidth) ?? image.variants[image.variants.length - 1]
   );
 }
+
+// Lecture défensive des colonnes jsonb `photos_v2` / `photo_url_v2` /
+// `photo_commerce_v2` : absentes/nulles pour tout ce qui a été publié
+// avant ce pipeline, donc jamais de simple cast ici.
+function parseVariants(v: unknown): StoredImageVariant[] {
+  if (!Array.isArray(v)) return [];
+  return v
+    .filter((e): e is Record<string, unknown> => !!e && typeof e === "object")
+    .filter((e) => typeof e.width === "number" && typeof e.path === "string")
+    .map((e) => ({ width: e.width as number, path: e.path as string }));
+}
+
+export function parseStoredImage(v: unknown): StoredImage | null {
+  if (!v || typeof v !== "object") return null;
+  const o = v as Record<string, unknown>;
+  if (typeof o.id !== "string" || typeof o.width !== "number" || typeof o.height !== "number") {
+    return null;
+  }
+  const variants = parseVariants(o.variants);
+  if (variants.length === 0) return null;
+  return {
+    id: o.id,
+    width: o.width,
+    height: o.height,
+    format: o.format === "jpeg" ? "jpeg" : "webp",
+    variants,
+  };
+}
+
+// `photos_v2` est aligné index par index sur `photos` (même ordre, même
+// longueur) : `null` pour les photos publiées avant ce pipeline, un
+// StoredImage pour celles qui sont passées par lui. Voir form-logement.tsx
+// / form-article.tsx pour la construction de ce tableau à la publication.
+export function parseStoredImageArr(v: unknown): (StoredImage | null)[] {
+  return Array.isArray(v) ? v.map(parseStoredImage) : [];
+}
