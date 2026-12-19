@@ -30,13 +30,23 @@ const FIREBASE_SERVICE_ACCOUNT = JSON.parse(
   Deno.env.get("FIREBASE_SERVICE_ACCOUNT_JSON") ?? "{}",
 );
 
-const VAPID_PUBLIC_KEY = Deno.env.get("VAPID_PUBLIC_KEY") ?? "";
-const VAPID_PRIVATE_KEY = Deno.env.get("VAPID_PRIVATE_KEY") ?? "";
-const VAPID_SUBJECT = Deno.env.get("VAPID_SUBJECT") ?? "";
+// .trim() : un copier-coller depuis le dashboard ajoute facilement un
+// espace ou un saut de ligne en bout de valeur, que web-push refuse
+// ("Vapid public key should be 65 bytes long when decoded").
+const VAPID_PUBLIC_KEY = (Deno.env.get("VAPID_PUBLIC_KEY") ?? "").trim();
+const VAPID_PRIVATE_KEY = (Deno.env.get("VAPID_PRIVATE_KEY") ?? "").trim();
+const VAPID_SUBJECT = (Deno.env.get("VAPID_SUBJECT") ?? "").trim();
 const WEB_PUSH_ACTIF = VAPID_PUBLIC_KEY !== "" && VAPID_PRIVATE_KEY !== "" && VAPID_SUBJECT !== "";
 
 if (WEB_PUSH_ACTIF) {
-  webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
+  try {
+    webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
+  } catch (e) {
+    // Une erreur ici ne doit jamais faire planter toute la fonction (FCM
+    // mobile doit continuer à fonctionner même si les clés VAPID sont
+    // mal configurées) : le Web Push est simplement désactivé.
+    console.error("VAPID invalide, Web Push désactivé:", e);
+  }
 }
 
 const supabaseAdmin = createClient(
