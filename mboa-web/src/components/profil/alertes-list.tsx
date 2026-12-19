@@ -4,10 +4,11 @@ import { useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { Photo } from "@/components/ui/photo";
+import { StampDejaLoue } from "@/components/ui/stamp-deja-loue";
 import { TrashIcon } from "@/components/ui/icons";
 import type { AlerteItem } from "@/lib/data/alertes";
 
-type Resultat = { id: string; titre: string; photos: string[] | null };
+type Resultat = { id: string; titre: string; photos: string[] | null; statut?: string };
 
 // Miroir de _executerAlerte + _afficherResultats (alertes_recherche_screen.dart) :
 // la feuille de résultats devient un panneau ancré en bas de l'écran.
@@ -32,7 +33,7 @@ export function AlertesList({ alertes: initial }: { alertes: AlerteItem[] }) {
     try {
       let resultats: Resultat[] = [];
       if (alerte.type === "logement") {
-        let query = supabase.from("logements").select("id, titre, photos").in("statut", ["disponible", "loue"]);
+        let query = supabase.from("logements").select("id, titre, photos, statut").in("statut", ["disponible", "loue"]);
         const type = alerte.criteres.type;
         if (typeof type === "string" && type !== "Tous") query = query.eq("type", type);
         const prixMax = alerte.criteres.prixMax;
@@ -127,6 +128,11 @@ export function AlertesList({ alertes: initial }: { alertes: AlerteItem[] }) {
                   >
                     <div className="relative h-[60px] w-[60px] shrink-0 overflow-hidden rounded-[10px] bg-gradient-to-br from-mboa-primary to-mboa-primary-light">
                       <Photo src={item.photos?.[0]} alt={item.titre} />
+                      {item.statut === "loue" && (
+                        <div className="absolute inset-0 flex items-center justify-center">
+                          <StampDejaLoue size={44} />
+                        </div>
+                      )}
                     </div>
                     <p className="line-clamp-2 flex-1 text-[13px] font-semibold text-mboa-text">
                       {item.titre}

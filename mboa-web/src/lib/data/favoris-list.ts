@@ -9,6 +9,7 @@ export type FavoriItem = {
   photos: string[];
   sousTitre: string;
   verified: boolean;
+  estLoue: boolean;
 };
 
 type FavoriRow = {
@@ -20,6 +21,7 @@ type FavoriRow = {
         photos: string[] | null;
         quartier: string | null;
         ville: string | null;
+        statut: string | null;
         proprietaire: { verified: boolean } | null;
       }
     | null;
@@ -33,7 +35,7 @@ export async function getFavoris(userId: string): Promise<FavoriItem[]> {
   const { data, error } = await supabase
     .from("favoris")
     .select(
-      "logement:logements(id, titre, prix, photos, quartier, ville, proprietaire:users!proprietaire_id(verified)), article:articles(id, titre, prix, photos, etat, vendeur:users!vendeur_id(verified))",
+      "logement:logements(id, titre, prix, photos, quartier, ville, statut, proprietaire:users!proprietaire_id(verified)), article:articles(id, titre, prix, photos, etat, vendeur:users!vendeur_id(verified))",
     )
     .eq("user_id", userId)
     .order("created_at", { ascending: false });
@@ -54,6 +56,7 @@ export async function getFavoris(userId: string): Promise<FavoriItem[]> {
         photos: row.logement.photos ?? [],
         sousTitre: row.logement.quartier ?? row.logement.ville ?? "",
         verified: row.logement.proprietaire?.verified === true,
+        estLoue: row.logement.statut === "loue",
       });
     } else if (row.article) {
       items.push({
@@ -64,6 +67,7 @@ export async function getFavoris(userId: string): Promise<FavoriItem[]> {
         photos: row.article.photos ?? [],
         sousTitre: row.article.etat ?? "",
         verified: row.article.vendeur?.verified === true,
+        estLoue: false,
       });
     }
   }

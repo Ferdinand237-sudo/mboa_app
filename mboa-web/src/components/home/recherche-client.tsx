@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { BackButton } from "@/components/ui/back-button";
 import { SearchIcon } from "@/components/ui/icons";
 import { Photo } from "@/components/ui/photo";
+import { StampDejaLoue } from "@/components/ui/stamp-deja-loue";
 import { formatPrix } from "@/lib/utils/format";
 
 type ResultatLogement = {
@@ -14,6 +15,7 @@ type ResultatLogement = {
   prix: number;
   quartier: string | null;
   photos: string[];
+  statut: string;
 };
 type ResultatArticle = {
   id: string;
@@ -44,7 +46,7 @@ export function RechercheClient() {
       Promise.all([
         supabase
           .from("logements")
-          .select("id, titre, prix, quartier, photos")
+          .select("id, titre, prix, quartier, photos, statut")
           .in("statut", ["disponible", "loue"])
           .or(`titre.ilike.${like},quartier.ilike.${like},description.ilike.${like}`)
           .order("boosted", { ascending: false })
@@ -128,6 +130,11 @@ export function RechercheClient() {
                     >
                       <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-[10px] bg-gradient-to-br from-mboa-primary to-mboa-primary-light">
                         <Photo src={l.photos[0]} alt={l.titre} />
+                        {l.statut === "loue" && (
+                          <div className="absolute inset-0 flex items-center justify-center">
+                            <StampDejaLoue size={48} />
+                          </div>
+                        )}
                       </div>
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-[13px] font-bold text-mboa-text">{l.titre}</p>

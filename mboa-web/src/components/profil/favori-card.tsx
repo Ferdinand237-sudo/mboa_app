@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { Photo } from "@/components/ui/photo";
+import { StampDejaLoue } from "@/components/ui/stamp-deja-loue";
 import { formatPrix } from "@/lib/utils/format";
 import type { FavoriItem } from "@/lib/data/favoris-list";
 
@@ -33,6 +34,11 @@ export function FavoriCard({ item }: { item: FavoriItem }) {
       <Link href={href} className="flex flex-1 items-stretch">
         <div className="relative h-[100px] w-[100px] shrink-0 bg-gradient-to-br from-mboa-primary to-mboa-primary-light">
           <Photo src={item.photos[0]} alt={item.titre} />
+          {item.estLoue && (
+            <div className="absolute inset-0 flex items-center justify-center">
+              <StampDejaLoue size={64} />
+            </div>
+          )}
         </div>
         <div className="min-w-0 flex-1 p-3">
           <p className="truncate text-[13px] font-bold text-mboa-text">{item.titre}</p>
