@@ -10,6 +10,7 @@ import '../../../core/constants/app_constants.dart';
 import '../../../core/services/ville_service.dart';
 import '../../../core/models/ville_model.dart';
 import '../../logement/screens/logement_detail_screen.dart';
+import '../../../core/widgets/stamp_deja_loue.dart';
 import 'lieux_recherche_resultats_screen.dart';
 
 class MapScreen extends StatefulWidget {
@@ -77,7 +78,7 @@ class _MapScreenState extends State<MapScreen> {
         _supabase
             .from('logements')
             .select('*, proprietaire:users!proprietaire_id(nom, verified)')
-            .eq('statut', 'disponible')
+            .inFilter('statut', ['disponible', 'loue'])
             .eq('statut_moderation', 'publie')
             .eq('ville', ville.nom)
             .not('lat', 'is', null)
@@ -952,28 +953,36 @@ class _MapScreenState extends State<MapScreen> {
                 // Photo
                 ClipRRect(
                   borderRadius: BorderRadius.circular(12),
-                  child: Container(
-                    width: 90,
-                    height: 90,
-                    decoration: const BoxDecoration(
-                      gradient: MboaColors.cardGradient,
-                    ),
-                    child: photos.isNotEmpty
-                        ? Image.network(
-                            photos[0],
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) =>
-                                const Center(
-                              child: Text('🏠',
-                                  style: TextStyle(
-                                      fontSize: 36)),
-                            ),
-                          )
-                        : const Center(
-                            child: Text('🏠',
-                                style: TextStyle(
-                                    fontSize: 36)),
-                          ),
+                  child: Stack(
+                    children: [
+                      Container(
+                        width: 90,
+                        height: 90,
+                        decoration: const BoxDecoration(
+                          gradient: MboaColors.cardGradient,
+                        ),
+                        child: photos.isNotEmpty
+                            ? Image.network(
+                                photos[0],
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) =>
+                                    const Center(
+                                  child: Text('🏠',
+                                      style: TextStyle(
+                                          fontSize: 36)),
+                                ),
+                              )
+                            : const Center(
+                                child: Text('🏠',
+                                    style: TextStyle(
+                                        fontSize: 36)),
+                              ),
+                      ),
+                      if (l['statut'] == 'loue')
+                        const Positioned.fill(
+                          child: Center(child: StampDejaLoue(size: 58)),
+                        ),
+                    ],
                   ),
                 ),
                 const SizedBox(width: 14),

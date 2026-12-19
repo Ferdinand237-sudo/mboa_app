@@ -95,7 +95,12 @@ export default async function LogementDetailPage({
   return (
     <div className="pb-0">
       <div className="relative">
-        <GalleryHero photos={logement.photos} alt={logement.titre} boosted={logement.boosted} />
+        <GalleryHero
+          photos={logement.photos}
+          alt={logement.titre}
+          boosted={logement.boosted}
+          estLoue={logement.statut === "loue"}
+        />
         <div className="absolute left-4 top-4">
           <BackButton />
         </div>
@@ -149,7 +154,7 @@ export default async function LogementDetailPage({
             🏠 {logement.type}
           </span>
           <span className="rounded-mboa-full border border-mboa-border bg-mboa-card px-3 py-1.5 text-xs font-semibold text-mboa-text shadow-sm">
-            ✅ Disponible
+            {logement.statut === "loue" ? "🔑 Déjà loué" : "✅ Disponible"}
           </span>
         </div>
 
@@ -299,6 +304,7 @@ export default async function LogementDetailPage({
         annonceId={logement.id}
         annonceType="logement"
         isLoggedIn={!!user}
+        estLoue={logement.statut === "loue"}
       />
     </div>
   );

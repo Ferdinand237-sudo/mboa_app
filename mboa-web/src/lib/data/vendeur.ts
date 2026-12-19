@@ -16,7 +16,7 @@ export async function getVendeurProfil(id: string): Promise<VendeurProfil | null
       .from("logements")
       .select("*, proprietaire:users!proprietaire_id(nom, verified, note_globale, nb_avis)")
       .eq("proprietaire_id", id)
-      .eq("statut", "disponible")
+      .in("statut", ["disponible", "loue"])
       .order("date_publication", { ascending: false }),
     supabase
       .from("articles")

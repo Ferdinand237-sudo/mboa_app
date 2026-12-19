@@ -4,6 +4,7 @@ import { formatPrix, photoPrincipale } from "@/lib/utils/format";
 import { Badge } from "@/components/ui/badge";
 import { Rating } from "@/components/ui/rating";
 import { Photo } from "@/components/ui/photo";
+import { StampDejaLoue } from "@/components/ui/stamp-deja-loue";
 
 export function LogementCard({ logement }: { logement: LogementModel }) {
   return (
@@ -19,6 +20,11 @@ export function LogementCard({ logement }: { logement: LogementModel }) {
         <div className="absolute right-2 top-2">
           <Badge variant="neutral">{logement.type}</Badge>
         </div>
+        {logement.statut === "loue" && (
+          <div className="absolute inset-0 flex items-center justify-center">
+            <StampDejaLoue size={76} />
+          </div>
+        )}
       </div>
       <div className="flex flex-1 flex-col gap-1.5 p-3.5">
         <div className="flex items-start justify-between gap-2">

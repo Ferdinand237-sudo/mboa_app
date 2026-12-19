@@ -44,12 +44,26 @@ export function AnnonceCard({
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const estDisponible = statut === "disponible";
+  const estLogement = table === "logements";
+  const estLoue = estLogement && statut === "loue";
 
   async function toggleStatut() {
     const nouveau = estDisponible ? "suspendu" : "disponible";
     setBusy(true);
     const supabase = createClient();
     const { error } = await supabase.from(table).update({ statut: nouveau }).eq("id", item.id);
+    setBusy(false);
+    if (!error) setStatut(nouveau);
+  }
+
+  // Réservé aux logements : bascule disponible <-> loué, indépendamment de
+  // toggleStatut (disponible <-> suspendu) qui masque complètement l'annonce.
+  // Un logement "loué" reste visible publiquement avec un tampon.
+  async function toggleLoue() {
+    const nouveau = estLoue ? "disponible" : "loue";
+    setBusy(true);
+    const supabase = createClient();
+    const { error } = await supabase.from("logements").update({ statut: nouveau }).eq("id", item.id);
     setBusy(false);
     if (!error) setStatut(nouveau);
   }
@@ -75,10 +89,14 @@ export function AnnonceCard({
           <div className="mt-1 flex flex-wrap gap-1.5">
             <span
               className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                estDisponible ? "bg-mboa-verified/10 text-mboa-verified" : "bg-mboa-text-muted/10 text-mboa-text-muted"
+                estLoue
+                  ? "bg-mboa-accent/10 text-mboa-accent"
+                  : estDisponible
+                    ? "bg-mboa-verified/10 text-mboa-verified"
+                    : "bg-mboa-text-muted/10 text-mboa-text-muted"
               }`}
             >
-              {estDisponible ? "Disponible" : "Suspendu"}
+              {estLoue ? "Déjà loué" : estDisponible ? "Disponible" : "Suspendu"}
             </span>
             {item.statutModeration !== "publie" && (
               <span
@@ -113,6 +131,16 @@ export function AnnonceCard({
         >
           {estDisponible ? "⏸" : "▶"} {estDisponible ? "Suspendre" : "Réactiver"}
         </button>
+        {estLogement && statut !== "suspendu" && (
+          <button
+            type="button"
+            onClick={toggleLoue}
+            disabled={busy}
+            className="flex flex-1 items-center justify-center gap-1 py-2 text-[11.5px] font-semibold text-mboa-accent disabled:opacity-60"
+          >
+            🔑 {estLoue ? "Remettre dispo" : "Marquer loué"}
+          </button>
+        )}
         <button
           type="button"
           onClick={() => setConfirmOpen(true)}

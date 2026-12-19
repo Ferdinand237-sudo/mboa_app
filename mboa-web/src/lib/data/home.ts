@@ -14,7 +14,7 @@ export async function getHomeLogements(ville: string): Promise<LogementModel[]> 
   const { data, error } = await supabase
     .from("logements")
     .select(SELECT_LOGEMENT_HOME)
-    .eq("statut", "disponible")
+    .in("statut", ["disponible", "loue"])
     .eq("statut_moderation", "publie")
     .eq("ville", ville)
     .order("boosted", { ascending: false })

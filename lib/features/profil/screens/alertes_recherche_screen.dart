@@ -58,7 +58,7 @@ class _AlertesRechercheScreenState extends State<AlertesRechercheScreen> {
     try {
       List<Map<String, dynamic>> resultats;
       if (type == 'logement') {
-        var query = _supabase.from('logements').select('*, proprietaire:users!proprietaire_id(nom, verified)').eq('statut', 'disponible');
+        var query = _supabase.from('logements').select('*, proprietaire:users!proprietaire_id(nom, verified)').inFilter('statut', ['disponible', 'loue']);
         if (criteres['type'] != null && criteres['type'] != 'Tous') query = query.eq('type', criteres['type']);
         if (criteres['prixMax'] != null) query = query.lte('prix', criteres['prixMax'] as int);
         final data = await query.order('date_publication', ascending: false);

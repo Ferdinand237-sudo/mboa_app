@@ -7,6 +7,7 @@ import '../../../core/constants/app_constants.dart';
 import '../../logement/screens/logement_detail_screen.dart';
 import '../../market/screens/article_detail_screen.dart';
 import '../../chat/screens/chat_screen.dart';
+import '../../../core/widgets/stamp_deja_loue.dart';
 
 class ProfilVendeurScreen extends StatefulWidget {
   final Map<String, dynamic> vendeur;
@@ -61,7 +62,7 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen>
             .from('logements')
             .select()
             .eq('proprietaire_id', id)
-            .eq('statut', 'disponible')
+            .inFilter('statut', ['disponible', 'loue'])
             .order('date_publication', ascending: false),
         _supabase
             .from('articles')
@@ -567,7 +568,7 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen>
           final photos = l['photos'] as List? ?? [];
           return GestureDetector(
             onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => LogementDetailScreen(logement: l))),
-            child: _buildAnnonceCard(l['titre'], l['prix'], photos, '🏠'),
+            child: _buildAnnonceCard(l['titre'], l['prix'], photos, '🏠', estLoue: l['statut'] == 'loue'),
           );
         }
         final a = _articles[index - _logements.length];
@@ -580,7 +581,7 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen>
     );
   }
 
-  Widget _buildAnnonceCard(String? titre, dynamic prix, List photos, String emoji) {
+  Widget _buildAnnonceCard(String? titre, dynamic prix, List photos, String emoji, {bool estLoue = false}) {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -592,13 +593,19 @@ class _ProfilVendeurScreenState extends State<ProfilVendeurScreen>
         children: [
           ClipRRect(
             borderRadius: const BorderRadius.only(topLeft: Radius.circular(MboaSizes.radiusLg), topRight: Radius.circular(MboaSizes.radiusLg)),
-            child: Container(
-              height: 100,
-              width: double.infinity,
-              decoration: BoxDecoration(gradient: LinearGradient(colors: [MboaColors.secondary.withValues(alpha: 0.25), MboaColors.accent.withValues(alpha: 0.15)])),
-              child: photos.isNotEmpty
-                  ? Image.network(photos[0], fit: BoxFit.cover, errorBuilder: (_, __, ___) => Center(child: Text(emoji, style: const TextStyle(fontSize: 44))))
-                  : Center(child: Text(emoji, style: const TextStyle(fontSize: 44))),
+            child: Stack(
+              children: [
+                Container(
+                  height: 100,
+                  width: double.infinity,
+                  decoration: BoxDecoration(gradient: LinearGradient(colors: [MboaColors.secondary.withValues(alpha: 0.25), MboaColors.accent.withValues(alpha: 0.15)])),
+                  child: photos.isNotEmpty
+                      ? Image.network(photos[0], fit: BoxFit.cover, errorBuilder: (_, __, ___) => Center(child: Text(emoji, style: const TextStyle(fontSize: 44))))
+                      : Center(child: Text(emoji, style: const TextStyle(fontSize: 44))),
+                ),
+                if (estLoue)
+                  const Positioned.fill(child: Center(child: StampDejaLoue(size: 64))),
+              ],
             ),
           ),
           Expanded(

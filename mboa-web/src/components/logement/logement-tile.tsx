@@ -3,6 +3,7 @@ import type { LogementModel } from "@/lib/types/models";
 import { formatPrix, photoPrincipale } from "@/lib/utils/format";
 import { Badge } from "@/components/ui/badge";
 import { Photo } from "@/components/ui/photo";
+import { StampDejaLoue } from "@/components/ui/stamp-deja-loue";
 
 // Miroir de _buildLogementTile dans logement_screen.dart.
 export function LogementTile({ logement }: { logement: LogementModel }) {
@@ -17,6 +18,11 @@ export function LogementTile({ logement }: { logement: LogementModel }) {
           <span className="absolute left-2 top-2 rounded-mboa-full bg-mboa-boost px-2 py-0.5 text-[9px] font-bold text-white">
             🔥
           </span>
+        )}
+        {logement.statut === "loue" && (
+          <div className="absolute inset-0 flex items-center justify-center">
+            <StampDejaLoue size={72} />
+          </div>
         )}
       </div>
 

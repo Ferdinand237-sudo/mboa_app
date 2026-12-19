@@ -13,6 +13,7 @@ export type MapLogement = {
   lat: number;
   lng: number;
   boosted: boolean;
+  statut: string;
   proprietaireVerified: boolean;
 };
 
@@ -30,8 +31,8 @@ export async function getMapData(ville: string): Promise<{ logements: MapLogemen
   const [logementsRes, lieuxRes] = await Promise.all([
     supabase
       .from("logements")
-      .select("id, titre, type, prix, quartier, ville, photos, lat, lng, boosted, proprietaire:users!proprietaire_id(verified)")
-      .eq("statut", "disponible")
+      .select("id, titre, type, prix, quartier, ville, photos, lat, lng, boosted, statut, proprietaire:users!proprietaire_id(verified)")
+      .in("statut", ["disponible", "loue"])
       .eq("statut_moderation", "publie")
       .eq("ville", ville)
       .not("lat", "is", null)
@@ -50,6 +51,7 @@ export async function getMapData(ville: string): Promise<{ logements: MapLogemen
     lat: number | null;
     lng: number | null;
     boosted: boolean | null;
+    statut: string | null;
     proprietaire: { verified: boolean } | null;
   };
 
@@ -66,6 +68,7 @@ export async function getMapData(ville: string): Promise<{ logements: MapLogemen
       lat: l.lat as number,
       lng: l.lng as number,
       boosted: l.boosted === true,
+      statut: l.statut ?? "disponible",
       proprietaireVerified: l.proprietaire?.verified === true,
     }));
 

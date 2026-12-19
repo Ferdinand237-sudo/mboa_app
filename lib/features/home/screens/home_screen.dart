@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/widgets/mboa_cached_image.dart';
+import '../../../core/widgets/stamp_deja_loue.dart';
 import '../../logement/screens/logement_detail_screen.dart';
 import '../../market/screens/article_detail_screen.dart';
 import '../../map/screens/map_screen.dart';
@@ -163,7 +164,7 @@ class _HomeScreenState extends State<HomeScreen> with RefreshableState {
       final data = await _supabase
           .from('logements')
           .select('*, proprietaire:users!proprietaire_id(nom, verified, note_globale, nb_avis)')
-          .eq('statut', 'disponible')
+          .inFilter('statut', ['disponible', 'loue'])
           .eq('statut_moderation', 'publie')
           .eq('ville', ville.nom)
           .order('boosted', ascending: false)
@@ -1124,6 +1125,8 @@ class _HomeScreenState extends State<HomeScreen> with RefreshableState {
                     right: 8,
                     child: CircleAvatar(radius: 14, backgroundColor: Colors.white70, child: Icon(Icons.favorite_border_rounded, size: 15, color: MboaColors.danger)),
                   ),
+                  if (l['statut'] == 'loue')
+                    const Positioned.fill(child: Center(child: StampDejaLoue(size: 76))),
                 ],
               ),
             ),

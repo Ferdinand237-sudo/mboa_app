@@ -8,6 +8,7 @@ import '../../chat/screens/chat_screen.dart';
 import '../../map/screens/map_screen.dart';
 import '../../profil/screens/profil_vendeur_screen.dart';
 import '../../../core/widgets/photo_viewer_fullscreen.dart';
+import '../../../core/widgets/stamp_deja_loue.dart';
 
 class LogementDetailScreen extends StatefulWidget {
   final Map<String, dynamic> logement;
@@ -647,7 +648,8 @@ class _LogementDetailScreenState
                               '🏠', l['type'] ?? ''),
                           const SizedBox(width: 10),
                           _buildInfoChip(
-                              '✅', 'Disponible'),
+                              l['statut'] == 'loue' ? '🔑' : '✅',
+                              l['statut'] == 'loue' ? 'Déjà loué' : 'Disponible'),
                         ],
                       ),
                       const SizedBox(height: 24),
@@ -1113,7 +1115,26 @@ class _LogementDetailScreenState
                   ),
                 ],
               ),
-              child: Row(
+              child: l['statut'] == 'loue'
+                  ? Container(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      decoration: BoxDecoration(
+                        color: MboaColors.accent.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(MboaSizes.radiusLg),
+                      ),
+                      child: const Center(
+                        child: Text(
+                          '🔑 Ce logement est déjà loué',
+                          style: TextStyle(
+                            fontFamily: 'Poppins',
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: MboaColors.accent,
+                          ),
+                        ),
+                      ),
+                    )
+                  : Row(
                 children: [
                   Expanded(
                     child: OutlinedButton.icon(
@@ -1297,6 +1318,10 @@ class _LogementDetailScreenState
               left: 16,
               child: _buildBadge(
                   '🔥 Annonce boostée', MboaColors.boost),
+            ),
+          if (l['statut'] == 'loue')
+            const Positioned.fill(
+              child: Center(child: StampDejaLoue(size: 110)),
             ),
         ],
       ),

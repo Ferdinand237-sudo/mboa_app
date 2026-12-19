@@ -52,7 +52,7 @@ class _HomeSearchScreenState extends State<HomeSearchScreen> {
         _supabase
             .from('logements')
             .select('*, proprietaire:users!proprietaire_id(nom, verified)')
-            .eq('statut', 'disponible')
+            .inFilter('statut', ['disponible', 'loue'])
             .or('titre.ilike.%$texte%,quartier.ilike.%$texte%,description.ilike.%$texte%')
             .order('boosted', ascending: false)
             .limit(20),

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/mboa_cached_image.dart';
+import '../../../core/widgets/stamp_deja_loue.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../app/router.dart';
 import '../../../core/mixins/refreshable_state.dart';
@@ -66,7 +67,7 @@ class _LogementScreenState extends State<LogementScreen> with RefreshableState {
       var query = _supabase
           .from('logements')
           .select('*, proprietaire:users!proprietaire_id(nom, photo_url, verified, note_globale, nb_avis)')
-          .eq('statut', 'disponible')
+          .inFilter('statut', ['disponible', 'loue'])
           .eq('statut_moderation', 'publie')
           .eq('ville', ville.nom);
 
@@ -646,6 +647,10 @@ class _LogementScreenState extends State<LogementScreen> with RefreshableState {
                       left: 8,
                       child: _buildBadge(
                           '🔥', MboaColors.boost),
+                    ),
+                  if (l['statut'] == 'loue')
+                    const Positioned.fill(
+                      child: Center(child: StampDejaLoue(size: 72)),
                     ),
                 ],
               ),

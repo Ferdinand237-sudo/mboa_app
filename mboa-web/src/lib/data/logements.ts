@@ -19,7 +19,7 @@ export async function getLogements(params: {
   let query = supabase
     .from("logements")
     .select(SELECT_WITH_PROPRIETAIRE)
-    .eq("statut", "disponible")
+    .in("statut", ["disponible", "loue"])
     .eq("statut_moderation", "publie")
     .eq("ville", ville);
 

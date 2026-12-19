@@ -12,11 +12,13 @@ export function ContactSticky({
   annonceId,
   annonceType,
   isLoggedIn,
+  estLoue = false,
 }: {
   destinataireId: string;
   annonceId: string;
   annonceType: "logement" | "article";
   isLoggedIn: boolean;
+  estLoue?: boolean;
 }) {
   const router = useRouter();
   const [message, setMessage] = useState<string | null>(null);
@@ -82,6 +84,16 @@ export function ContactSticky({
     } else {
       setMessage("Impossible de démarrer la conversation. Réessaie.");
     }
+  }
+
+  if (estLoue) {
+    return (
+      <div className="sticky bottom-0 z-10 border-t border-mboa-border bg-mboa-card px-5 py-3 shadow-[0_-4px_20px_rgba(0,0,0,0.08)]">
+        <div className="mx-auto max-w-3xl rounded-mboa-lg bg-mboa-accent/10 py-3 text-center text-sm font-bold text-mboa-accent">
+          🔑 Ce logement est déjà loué
+        </div>
+      </div>
+    );
   }
 
   return (

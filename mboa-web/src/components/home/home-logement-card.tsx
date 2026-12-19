@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { LogementModel } from "@/lib/types/models";
 import { formatPrix, photoPrincipale } from "@/lib/utils/format";
 import { Photo } from "@/components/ui/photo";
+import { StampDejaLoue } from "@/components/ui/stamp-deja-loue";
 
 // Miroir de _buildLogementCard dans home_screen.dart.
 export function HomeLogementCard({ logement }: { logement: LogementModel }) {
@@ -20,6 +21,11 @@ export function HomeLogementCard({ logement }: { logement: LogementModel }) {
         <span className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-white/70 text-xs text-mboa-danger">
           ♡
         </span>
+        {logement.statut === "loue" && (
+          <div className="absolute inset-0 flex items-center justify-center">
+            <StampDejaLoue size={64} />
+          </div>
+        )}
       </div>
       <div className="flex flex-col gap-0.5 px-2.5 py-2">
         <p className="truncate text-[11px] font-bold text-mboa-text">

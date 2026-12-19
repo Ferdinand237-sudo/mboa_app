@@ -130,6 +130,17 @@ class _GestionScreenState extends State<GestionScreen>
     } catch (_) {}
   }
 
+  // Réservé aux logements : bascule disponible <-> loué, indépendamment de
+  // _toggleStatut (disponible <-> suspendu) qui masque complètement l'annonce.
+  // Un logement "loué" reste visible publiquement avec un tampon.
+  Future<void> _toggleLoue(Map<String, dynamic> item) async {
+    final nouveauStatut = item['statut'] == 'loue' ? 'disponible' : 'loue';
+    try {
+      await _supabase.from('logements').update({'statut': nouveauStatut}).eq('id', item['id']);
+      if (mounted) setState(() => item['statut'] = nouveauStatut);
+    } catch (_) {}
+  }
+
   Future<void> _supprimer(String table, String id) async {
     final confirm = await showDialog<bool>(
       context: context,
@@ -385,8 +396,13 @@ class _GestionScreenState extends State<GestionScreen>
     GlobalKey? actionsTourKey,
   }) {
     final photos = item['photos'] as List? ?? [];
-    final estDisponible = item['statut'] == 'disponible';
+    final statut = item['statut'] as String? ?? 'disponible';
+    final estDisponible = statut == 'disponible';
+    final estLogement = table == 'logements';
+    final estLoue = estLogement && statut == 'loue';
     final statutModeration = item['statut_moderation'] as String? ?? 'publie';
+    final Color couleurStatut = estLoue ? MboaColors.accent : (estDisponible ? MboaColors.verified : MboaColors.textMuted);
+    final String libelleStatut = estLoue ? 'Déjà loué' : (estDisponible ? 'Disponible' : 'Suspendu');
     return KeyedSubtree(
       key: tourKey,
       child: Container(
@@ -432,16 +448,16 @@ class _GestionScreenState extends State<GestionScreen>
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                             decoration: BoxDecoration(
-                              color: (estDisponible ? MboaColors.verified : MboaColors.textMuted).withValues(alpha: 0.1),
+                              color: couleurStatut.withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(20),
                             ),
                             child: Text(
-                              estDisponible ? 'Disponible' : 'Suspendu',
+                              libelleStatut,
                               style: TextStyle(
                                 fontFamily: 'Poppins',
                                 fontSize: 10,
                                 fontWeight: FontWeight.w700,
-                                color: estDisponible ? MboaColors.verified : MboaColors.textMuted,
+                                color: couleurStatut,
                               ),
                             ),
                           ),
@@ -501,6 +517,19 @@ class _GestionScreenState extends State<GestionScreen>
                   ),
                 ),
               ),
+              if (estLogement && statut != 'suspendu')
+                Expanded(
+                  child: TextButton.icon(
+                    onPressed: () => _toggleLoue(item),
+                    icon: Icon(estLoue ? Icons.event_available_rounded : Icons.event_busy_rounded, size: 15),
+                    label: Text(estLoue ? 'Remettre dispo' : 'Marquer loué', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5)),
+                    style: TextButton.styleFrom(
+                      foregroundColor: MboaColors.accent,
+                      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 8),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ),
+                ),
               Expanded(
                 child: TextButton.icon(
                   onPressed: () => _supprimer(table, item['id']),

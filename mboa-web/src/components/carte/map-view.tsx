@@ -9,6 +9,7 @@ import "leaflet.markercluster/dist/MarkerCluster.Default.css";
 import { MapContainer, TileLayer, Marker, useMap, useMapEvents } from "react-leaflet";
 import { Photo } from "@/components/ui/photo";
 import { VerifiedBadge } from "@/components/ui/verified-badge";
+import { StampDejaLoue } from "@/components/ui/stamp-deja-loue";
 import { distanceMetres, formatDistance } from "@/lib/utils/geo";
 import { CATEGORIES_LIEUX_PUBLICS } from "@/lib/constants";
 import type { MapLogement, MapLieu } from "@/lib/data/map";
@@ -298,6 +299,11 @@ function FicheLogement({ logement, onItineraire }: { logement: MapLogement; onIt
       <div className="flex gap-3.5 p-4">
         <div className="relative h-[90px] w-[90px] shrink-0 overflow-hidden rounded-xl bg-gradient-to-br from-mboa-primary to-mboa-primary-light">
           <Photo src={logement.photos[0]} alt={logement.titre} />
+          {logement.statut === "loue" && (
+            <div className="absolute inset-0 flex items-center justify-center">
+              <StampDejaLoue size={58} />
+            </div>
+          )}
         </div>
         <div className="min-w-0 flex-1">
           <p className="line-clamp-2 text-sm font-bold text-mboa-text">{logement.titre}</p>

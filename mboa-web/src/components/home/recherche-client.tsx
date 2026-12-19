@@ -45,7 +45,7 @@ export function RechercheClient() {
         supabase
           .from("logements")
           .select("id, titre, prix, quartier, photos")
-          .eq("statut", "disponible")
+          .in("statut", ["disponible", "loue"])
           .or(`titre.ilike.${like},quartier.ilike.${like},description.ilike.${like}`)
           .order("boosted", { ascending: false })
           .limit(20),

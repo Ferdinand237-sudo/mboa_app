@@ -32,7 +32,7 @@ export function AlertesList({ alertes: initial }: { alertes: AlerteItem[] }) {
     try {
       let resultats: Resultat[] = [];
       if (alerte.type === "logement") {
-        let query = supabase.from("logements").select("id, titre, photos").eq("statut", "disponible");
+        let query = supabase.from("logements").select("id, titre, photos").in("statut", ["disponible", "loue"]);
         const type = alerte.criteres.type;
         if (typeof type === "string" && type !== "Tous") query = query.eq("type", type);
         const prixMax = alerte.criteres.prixMax;

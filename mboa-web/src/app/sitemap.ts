@@ -44,13 +44,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }
 
   // Même filtre que partout ailleurs sur le site (voir lib/data/logements.ts,
-  // lib/data/articles.ts) : seules les annonces publiées et disponibles
-  // doivent apparaître — jamais une annonce suspendue ou encore en modération.
+  // lib/data/articles.ts) : seules les annonces publiées doivent apparaître
+  // — jamais une annonce suspendue ou encore en modération. Un logement
+  // "loué" reste public (avec un tampon) donc reste indexable.
   const [{ data: logements, error: erreurLogements }, { data: articles, error: erreurArticles }] = await Promise.all([
     supabase
       .from("logements")
       .select("id, date_publication")
-      .eq("statut", "disponible")
+      .in("statut", ["disponible", "loue"])
       .eq("statut_moderation", "publie"),
     supabase
       .from("articles")

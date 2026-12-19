@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Photo } from "@/components/ui/photo";
 import { ImageLightbox } from "@/components/ui/image-lightbox";
+import { StampDejaLoue } from "@/components/ui/stamp-deja-loue";
 
 // Miroir de _buildGalerie (logement_detail_screen.dart / article_detail_screen.dart) :
 // carrousel plein écran avec défilement automatique et compteur.
@@ -10,10 +11,12 @@ export function GalleryHero({
   photos,
   alt,
   boosted,
+  estLoue,
 }: {
   photos: string[];
   alt: string;
   boosted?: boolean;
+  estLoue?: boolean;
 }) {
   const [index, setIndex] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
@@ -45,6 +48,12 @@ export function GalleryHero({
         {boosted && (
           <div className="absolute bottom-4 left-4 rounded-mboa-full bg-mboa-boost px-3 py-1.5 text-[10px] font-bold text-white">
             🔥 Annonce boostée
+          </div>
+        )}
+
+        {estLoue && (
+          <div className="absolute inset-0 flex items-center justify-center">
+            <StampDejaLoue size={110} />
           </div>
         )}
       </button>
