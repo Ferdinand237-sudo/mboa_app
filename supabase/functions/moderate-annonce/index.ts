@@ -12,12 +12,19 @@
 // En cas d'échec, de timeout, ou d'absence de GEMINI_API_KEY : décision
 // a_verifier au minimum (jamais de publication aveugle, jamais de blocage
 // silencieux sans trace dans moderation_ia).
+//
+// WEBHOOK_SHARED_SECRET (même valeur que le secret Vault
+// webhook_shared_secret lu par moderer_nouvelle_annonce()) : sans elle,
+// n'importe qui pouvait POSTer un id d'annonce existant (visible dans
+// l'URL publique /logements/[id] ou /marketplace/[id]) pour la faire
+// bloquer à volonté et consommer le quota Gemini.
 
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { encodeBase64 } from "https://deno.land/std@0.224.0/encoding/base64.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { Image } from "https://deno.land/x/imagescript@1.2.17/mod.ts";
 
+const WEBHOOK_SHARED_SECRET = (Deno.env.get("WEBHOOK_SHARED_SECRET") ?? "").trim();
 const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY") ?? "";
 const GEMINI_MODEL = Deno.env.get("GEMINI_MODEL") ?? "gemini-2.0-flash";
 const GEMINI_TIMEOUT_MS = 15000;
@@ -118,6 +125,10 @@ function decisionDepuisScore(score: number): "publie" | "a_verifier" | "bloque" 
 }
 
 serve(async (req) => {
+  if (!WEBHOOK_SHARED_SECRET || req.headers.get("x-webhook-secret") !== WEBHOOK_SHARED_SECRET) {
+    return new Response(JSON.stringify({ error: "unauthorized" }), { status: 401 });
+  }
+
   try {
     const payload = await req.json();
     const table: string = payload.table;

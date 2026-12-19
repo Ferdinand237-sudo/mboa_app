@@ -19,11 +19,18 @@
 //   VAPID_PRIVATE_KEY             clé privée VAPID (jamais exposée au web)
 //   VAPID_SUBJECT                 contact du type mailto: ou https://,
 //                                 exigé par la spec Web Push
+//   WEBHOOK_SHARED_SECRET         même valeur que le secret Vault
+//                                 webhook_shared_secret lu par les triggers
+//                                 SQL qui appellent cette fonction (sinon
+//                                 n'importe qui peut POSTer un payload
+//                                 forgé sur l'URL publique de la fonction)
 
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { GoogleAuth } from "npm:google-auth-library@9";
 import webpush from "npm:web-push@3";
+
+const WEBHOOK_SHARED_SECRET = (Deno.env.get("WEBHOOK_SHARED_SECRET") ?? "").trim();
 
 const FIREBASE_PROJECT_ID = Deno.env.get("FIREBASE_PROJECT_ID") ?? "";
 const FIREBASE_SERVICE_ACCOUNT = JSON.parse(
@@ -252,6 +259,10 @@ async function gererNouveauSignalement(record: Record<string, unknown>) {
 }
 
 serve(async (req) => {
+  if (!WEBHOOK_SHARED_SECRET || req.headers.get("x-webhook-secret") !== WEBHOOK_SHARED_SECRET) {
+    return new Response(JSON.stringify({ error: "unauthorized" }), { status: 401 });
+  }
+
   try {
     const payload = await req.json();
     // Le trigger SQL envoie { table, record }.
