@@ -1,7 +1,11 @@
 // Edge Function déclenchée par des Database Webhooks Supabase (net.http_post
 // depuis des triggers SQL) sur INSERT dans public.messages, ainsi que sur
 // public.demandes_compte et public.signalements (diffusion à tous les
-// admins) — envoie une notification push (Firebase Cloud Messaging).
+// admins) — envoie une notification push mobile (Firebase Cloud Messaging)
+// et, depuis l'ajout du Web Push, une notification push navigateur à tout
+// abonnement enregistré dans public.push_subscriptions (voir migration
+// 20260806000000_push_subscriptions_web.sql et src/lib/push-subscribe.ts
+// côté web).
 //
 // Secrets requis (à configurer dans le dashboard Supabase, Edge Functions
 // > send-notification > Secrets, ou via `supabase secrets set`) :
@@ -10,15 +14,30 @@
 //                                 service (compte de service) téléchargé
 //                                 depuis Firebase > Paramètres du projet
 //                                 > Comptes de service
+//   VAPID_PUBLIC_KEY              clé publique VAPID (même valeur que
+//                                 NEXT_PUBLIC_VAPID_PUBLIC_KEY côté web)
+//   VAPID_PRIVATE_KEY             clé privée VAPID (jamais exposée au web)
+//   VAPID_SUBJECT                 contact du type mailto: ou https://,
+//                                 exigé par la spec Web Push
 
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { GoogleAuth } from "npm:google-auth-library@9";
+import webpush from "npm:web-push@3";
 
 const FIREBASE_PROJECT_ID = Deno.env.get("FIREBASE_PROJECT_ID") ?? "";
 const FIREBASE_SERVICE_ACCOUNT = JSON.parse(
   Deno.env.get("FIREBASE_SERVICE_ACCOUNT_JSON") ?? "{}",
 );
+
+const VAPID_PUBLIC_KEY = Deno.env.get("VAPID_PUBLIC_KEY") ?? "";
+const VAPID_PRIVATE_KEY = Deno.env.get("VAPID_PRIVATE_KEY") ?? "";
+const VAPID_SUBJECT = Deno.env.get("VAPID_SUBJECT") ?? "";
+const WEB_PUSH_ACTIF = VAPID_PUBLIC_KEY !== "" && VAPID_PRIVATE_KEY !== "" && VAPID_SUBJECT !== "";
+
+if (WEB_PUSH_ACTIF) {
+  webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
+}
 
 const supabaseAdmin = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -63,8 +82,71 @@ async function envoyerPush(
   return res.json();
 }
 
-// Diffusion à tous les administrateurs disposant d'un jeton FCM (même
-// principe que le push individuel, un envoi par admin).
+// Envoie à tous les abonnements Web Push d'un utilisateur (un par
+// navigateur/appareil abonné). Un abonnement expiré/révoqué (410/404) est
+// supprimé pour ne pas être retenté indéfiniment.
+async function envoyerWebPushUtilisateur(
+  userId: string,
+  titre: string,
+  corps: string,
+  lien?: string,
+) {
+  if (!WEB_PUSH_ACTIF) return [];
+
+  const { data: abonnements } = await supabaseAdmin
+    .from("push_subscriptions")
+    .select("endpoint, p256dh, auth")
+    .eq("user_id", userId);
+
+  const payload = JSON.stringify({ title: titre, body: corps, url: lien ?? "/" });
+
+  const resultats = [];
+  for (const abonnement of abonnements ?? []) {
+    try {
+      await webpush.sendNotification(
+        {
+          endpoint: abonnement.endpoint,
+          keys: { p256dh: abonnement.p256dh, auth: abonnement.auth },
+        },
+        payload,
+      );
+      resultats.push({ endpoint: abonnement.endpoint, sent: true });
+    } catch (e) {
+      const statusCode = (e as { statusCode?: number }).statusCode;
+      if (statusCode === 404 || statusCode === 410) {
+        await supabaseAdmin.from("push_subscriptions").delete().eq("endpoint", abonnement.endpoint);
+      }
+      resultats.push({ endpoint: abonnement.endpoint, sent: false, error: String(e) });
+    }
+  }
+  return resultats;
+}
+
+// Point d'entrée unique pour notifier un utilisateur : FCM mobile (si
+// fcm_token enregistré) + Web Push navigateur (si abonnements enregistrés),
+// en parallèle.
+async function notifierUtilisateur(
+  userId: string,
+  titre: string,
+  corps: string,
+  data: Record<string, string> = {},
+) {
+  const { data: user } = await supabaseAdmin
+    .from("users")
+    .select("fcm_token")
+    .eq("id", userId)
+    .single();
+
+  const [fcm, webPush] = await Promise.all([
+    user?.fcm_token ? envoyerPush(user.fcm_token, titre, corps, data) : Promise.resolve(null),
+    envoyerWebPushUtilisateur(userId, titre, corps, data.conversation_id ? `/chat/${data.conversation_id}` : data.lien),
+  ]);
+
+  return { fcm, webPush, envoye: !!fcm || webPush.some((r) => r.sent) };
+}
+
+// Diffusion à tous les administrateurs (même principe que le push
+// individuel, un envoi par admin, FCM + Web Push).
 async function notifierTousAdmins(
   titre: string,
   corps: string,
@@ -75,15 +157,12 @@ async function notifierTousAdmins(
   // admin par privilège, jamais notifié par push.
   const { data: admins } = await supabaseAdmin
     .from("users")
-    .select("fcm_token")
-    .or("role.eq.admin,est_admin.eq.true")
-    .not("fcm_token", "is", null);
+    .select("id")
+    .or("role.eq.admin,est_admin.eq.true");
 
   const resultats = [];
   for (const admin of admins ?? []) {
-    if (admin.fcm_token) {
-      resultats.push(await envoyerPush(admin.fcm_token, titre, corps, data));
-    }
+    resultats.push(await notifierUtilisateur(admin.id, titre, corps, data));
   }
   return resultats;
 }
@@ -115,11 +194,8 @@ async function gererNouveauMessage(record: Record<string, unknown>) {
     const data = { type: "message", conversation_id: String(conversationId) };
 
     if (conversation.assigned_admin_id) {
-      const { data: admin } = await supabaseAdmin.from("users").select(
-        "fcm_token",
-      ).eq("id", conversation.assigned_admin_id).single();
-      if (!admin?.fcm_token) return { skipped: "no_token" };
-      const resultat = await envoyerPush(admin.fcm_token, titre, corps, data);
+      const resultat = await notifierUtilisateur(conversation.assigned_admin_id, titre, corps, data);
+      if (!resultat.envoye) return { skipped: "no_token" };
       return { sent: true, resultat };
     }
     const resultats = await notifierTousAdmins(titre, corps, data);
@@ -128,20 +204,19 @@ async function gererNouveauMessage(record: Record<string, unknown>) {
 
   if (!destinataireId) return { skipped: "no_recipient" };
 
-  const [{ data: expediteur }, { data: destinataire }] = await Promise.all([
-    supabaseAdmin.from("users").select("nom").eq("id", expediteurId).single(),
-    supabaseAdmin.from("users").select("fcm_token").eq("id", destinataireId)
-      .single(),
-  ]);
+  const { data: expediteur } = await supabaseAdmin
+    .from("users")
+    .select("nom")
+    .eq("id", expediteurId)
+    .single();
 
-  if (!destinataire?.fcm_token) return { skipped: "no_token" };
-
-  const resultat = await envoyerPush(
-    destinataire.fcm_token,
+  const resultat = await notifierUtilisateur(
+    destinataireId,
     expediteur?.nom ?? "Nouveau message",
     corps,
     { type: "message", conversation_id: String(conversationId) },
   );
+  if (!resultat.envoye) return { skipped: "no_token" };
   return { sent: true, resultat };
 }
 
@@ -151,7 +226,7 @@ async function gererNouvelleDemandeCompte(record: Record<string, unknown>) {
   const resultats = await notifierTousAdmins(
     "📨 Nouvelle demande de compte",
     `${nom} souhaite devenir ${typeActivite}`,
-    { type: "demande", demande_id: String(record.id) },
+    { type: "demande", lien: "/admin/demandes", demande_id: String(record.id) },
   );
   return { sent: true, resultats };
 }
@@ -161,7 +236,7 @@ async function gererNouveauSignalement(record: Record<string, unknown>) {
   const resultats = await notifierTousAdmins(
     estIa ? "🤖 Détection IA — annonce à vérifier" : "🚩 Nouveau signalement",
     String(record.description ?? record.raison ?? "À vérifier"),
-    { type: "signalement", signalement_id: String(record.id) },
+    { type: "signalement", lien: "/admin/signalements", signalement_id: String(record.id) },
   );
   return { sent: true, resultats };
 }
