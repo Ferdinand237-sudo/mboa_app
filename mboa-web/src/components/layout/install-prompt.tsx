@@ -63,7 +63,7 @@ export function InstallPrompt() {
   return (
     <div className="fixed inset-x-0 bottom-0 z-50 border-t border-mboa-border bg-mboa-card px-4 py-3 shadow-[0_-4px_16px_rgba(0,0,0,0.08)] sm:bottom-4 sm:left-1/2 sm:right-auto sm:w-[420px] sm:-translate-x-1/2 sm:rounded-mboa-lg sm:border">
       <div className="mx-auto flex max-w-2xl items-center gap-3 sm:mx-0">
-        <Image src="/logo-mboa.png" alt="Mboa" width={44} height={44} className="h-11 w-11 shrink-0 rounded-xl object-contain" />
+        <Image src="/img/logo-mboa" alt="Mboa" width={44} height={44} className="h-11 w-11 shrink-0 rounded-xl object-contain" />
         <div className="min-w-0 flex-1">
           <p className="text-sm font-bold text-mboa-text">Installer Mboa</p>
           <p className="mt-0.5 text-xs leading-relaxed text-mboa-text-muted">
