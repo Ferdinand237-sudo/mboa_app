@@ -2,6 +2,8 @@
 
 import { useState, type FormEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { uploadImage } from "@/lib/upload-image";
+import type { StoredImage } from "@/lib/image-config";
 import { PhotoPicker, type PhotoItem } from "@/components/vendeur/photo-picker";
 import { ResultBanner } from "@/components/vendeur/result-banner";
 import { Switch } from "@/components/ui/switch";
@@ -68,19 +70,23 @@ export function FormArticle({
     setNewPhotos((prev) => prev.filter((_, i) => i !== index));
   }
 
-  async function uploadPhotos(userId: string): Promise<string[]> {
+  // Double upload, voir le même commentaire dans form-logement.tsx.
+  async function uploadPhotos(userId: string): Promise<{ urls: string[]; v2: (StoredImage | null)[] }> {
     const supabase = createClient();
     const timestamp = Date.now();
-    return Promise.all(
+    const results = await Promise.all(
       newPhotos.map(async ({ file }, i) => {
         const fileName = `${userId}/${timestamp}_${i}.jpg`;
         const { error: uploadError } = await supabase.storage
           .from(BUCKET_ARTICLES)
           .upload(fileName, file, { upsert: true });
         if (uploadError) throw uploadError;
-        return supabase.storage.from(BUCKET_ARTICLES).getPublicUrl(fileName).data.publicUrl;
+        const url = supabase.storage.from(BUCKET_ARTICLES).getPublicUrl(fileName).data.publicUrl;
+        const v2 = await uploadImage(file, "articles", userId).catch(() => null);
+        return { url, v2 };
       }),
     );
+    return { urls: results.map((r) => r.url), v2: results.map((r) => r.v2) };
   }
 
   async function publier(e: FormEvent) {
@@ -120,7 +126,7 @@ export function FormArticle({
     }
 
     try {
-      const photoUrls = await uploadPhotos(user.id);
+      const { urls: photoUrls, v2: photosV2 } = await uploadPhotos(user.id);
       const { data: inserted, error: insertError } = await supabase
         .from("articles")
         .insert({
@@ -132,6 +138,7 @@ export function FormArticle({
           negociable,
           accepte_avis: accepteAvis,
           photos: photoUrls,
+          photos_v2: photosV2,
           ville: villesSelectionnees,
           vendeur_id: user.id,
           statut: "disponible",

@@ -97,6 +97,7 @@ export default async function LogementDetailPage({
       <div className="relative">
         <GalleryHero
           photos={logement.photos}
+          photosV2={logement.photosV2}
           alt={logement.titre}
           boosted={logement.boosted}
           estLoue={logement.statut === "loue"}

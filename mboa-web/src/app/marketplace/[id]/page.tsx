@@ -79,7 +79,12 @@ export default async function ArticleDetailPage({
   return (
     <div>
       <div className="relative">
-        <GalleryHero photos={article.photos} alt={article.titre} boosted={article.boosted} />
+        <GalleryHero
+          photos={article.photos}
+          photosV2={article.photosV2}
+          alt={article.titre}
+          boosted={article.boosted}
+        />
         <div className="absolute left-4 top-4">
           <BackButton />
         </div>

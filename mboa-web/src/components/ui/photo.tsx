@@ -2,19 +2,34 @@
 
 import Image from "next/image";
 import { useState } from "react";
+import { UploadedImage } from "@/components/ui/uploaded-image";
+import type { StoredImage } from "@/lib/image-config";
 
 // Équivalent web de MboaCachedImage : gère l'absence de photo et les
 // erreurs de chargement avec un placeholder cohérent avec le thème.
+//
+// `optimized`, quand fourni, prend le pas sur `src` : affiche les
+// variantes WebP pré-calculées par le nouveau pipeline d'upload (voir
+// upload-image.ts) au lieu de l'URL brute. Absent (toutes les photos
+// publiées avant ce pipeline), le comportement est inchangé — repli sur
+// `src` via next/image, déjà protégé des transformations Vercel par le
+// loader personnalisé (voir image-loader.js).
 export function Photo({
   src,
   alt,
   className,
+  optimized,
 }: {
   src: string | undefined | null;
   alt: string;
   className?: string;
+  optimized?: StoredImage | null;
 }) {
   const [errored, setErrored] = useState(false);
+
+  if (optimized) {
+    return <UploadedImage image={optimized} alt={alt} fill className={`absolute inset-0 h-full w-full object-cover ${className ?? ""}`} />;
+  }
 
   if (!src || errored) {
     return (

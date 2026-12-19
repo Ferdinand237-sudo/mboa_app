@@ -13,7 +13,7 @@ export function LogementCard({ logement }: { logement: LogementModel }) {
       className="group flex flex-col overflow-hidden rounded-mboa-lg border border-mboa-border bg-mboa-card shadow-sm transition-shadow hover:shadow-md"
     >
       <div className="relative aspect-[4/3] w-full overflow-hidden">
-        <Photo src={photoPrincipale(logement.photos)} alt={logement.titre} />
+        <Photo src={photoPrincipale(logement.photos)} alt={logement.titre} optimized={logement.photosV2[0]} />
         <div className="absolute left-2 top-2 flex gap-1.5">
           {logement.boosted && <Badge variant="boost">✦ Boosté</Badge>}
         </div>

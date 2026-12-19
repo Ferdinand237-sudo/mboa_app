@@ -21,7 +21,7 @@ export function Footer() {
         <div className="grid gap-10 text-center sm:grid-cols-3 sm:text-left">
           <div className="flex flex-col items-center sm:items-start">
             <Link href="/" className="flex items-center gap-2.5">
-              <Image src="/logo-mboa.png" alt="Mboa" width={40} height={40} className="h-10 w-10 rounded-lg object-contain" />
+              <Image src="/img/logo-mboa" alt="Mboa" width={40} height={40} className="h-10 w-10 rounded-lg object-contain" />
               <span className="text-xl font-extrabold tracking-tight text-mboa-text">Mboa</span>
             </Link>
             <p className="mt-3 max-w-xs text-sm leading-relaxed text-mboa-text-muted">

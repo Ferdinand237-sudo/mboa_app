@@ -2,6 +2,8 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { uploadImage } from "@/lib/upload-image";
+import type { StoredImage } from "@/lib/image-config";
 import { PhotoPicker, type PhotoItem } from "@/components/vendeur/photo-picker";
 import { ResultBanner } from "@/components/vendeur/result-banner";
 import { attendreDecisionModeration, messageResultatModeration, type ToneResultat } from "@/lib/utils/moderation";
@@ -133,19 +135,29 @@ export function FormLogement({
           .slice(0, 3)
       : [];
 
-  async function uploadPhotos(userId: string): Promise<string[]> {
+  // Double upload : pipeline existant (bucket logements, un seul JPEG par
+  // photo) pour que l'app mobile Flutter continue de les afficher via la
+  // colonne `photos`, ET nouveau pipeline optimisé (bucket images, variantes
+  // WebP) pour que le web affiche la version sans coût Vercel via
+  // `photos_v2`. Le second échoue sans bloquer la publication (repli sur
+  // `photos` côté affichage web, voir components/ui/photo.tsx) : seul
+  // l'ancien pipeline est sur le chemin critique.
+  async function uploadPhotos(userId: string): Promise<{ urls: string[]; v2: (StoredImage | null)[] }> {
     const supabase = createClient();
     const timestamp = Date.now();
-    return Promise.all(
+    const results = await Promise.all(
       newPhotos.map(async ({ file }, i) => {
         const fileName = `${userId}/${timestamp}_${i}.jpg`;
         const { error: uploadError } = await supabase.storage
           .from(BUCKET_LOGEMENTS)
           .upload(fileName, file, { upsert: true });
         if (uploadError) throw uploadError;
-        return supabase.storage.from(BUCKET_LOGEMENTS).getPublicUrl(fileName).data.publicUrl;
+        const url = supabase.storage.from(BUCKET_LOGEMENTS).getPublicUrl(fileName).data.publicUrl;
+        const v2 = await uploadImage(file, "logements", userId).catch(() => null);
+        return { url, v2 };
       }),
     );
+    return { urls: results.map((r) => r.url), v2: results.map((r) => r.v2) };
   }
 
   async function publier(e: FormEvent) {
@@ -199,7 +211,7 @@ export function FormLogement({
       (lat !== null && lng !== null ? villeProchePosition(lat, lng, villes) : null) ?? villeProfil ?? villeActuelle;
 
     try {
-      const photoUrls = await uploadPhotos(user.id);
+      const { urls: photoUrls, v2: photosV2 } = await uploadPhotos(user.id);
       const { data: inserted, error: insertError } = await supabase
         .from("logements")
         .insert({
@@ -209,6 +221,7 @@ export function FormLogement({
           prix: prixNum,
           surface: surface.trim() ? parseFloat(surface.trim()) : null,
           photos: photoUrls,
+          photos_v2: photosV2,
           equipements: selectedEquipements,
           quartier: quartier.trim(),
           ville: villeLogement.nom,

@@ -2,6 +2,8 @@
 // (snake_case côté base, camelCase côté TS) pour que web et mobile lisent
 // exactement les mêmes tables.
 
+import { parseStoredImage, parseStoredImageArr, type StoredImage } from "@/lib/image-config";
+
 export type SupabaseRow = Record<string, unknown>;
 
 function str(v: unknown, fallback = ""): string {
@@ -32,6 +34,7 @@ export type UserModel = {
   email: string;
   telephone: string | null;
   photoUrl: string | null;
+  photoUrlV2: StoredImage | null;
   role: string;
   sousRoles: string[];
   verified: boolean;
@@ -43,6 +46,7 @@ export type UserModel = {
   nomCommerce: string | null;
   descriptionCommerce: string | null;
   photoCommerce: string | null;
+  photoCommerceV2: StoredImage | null;
   emplacementCommerce: string | null;
   lat: number | null;
   lng: number | null;
@@ -67,6 +71,7 @@ export function userFromRow(row: SupabaseRow): UserModel {
     email: str(row.email),
     telephone: strOrNull(row.telephone),
     photoUrl: strOrNull(row.photo_url),
+    photoUrlV2: parseStoredImage(row.photo_url_v2),
     role: str(row.role, "visiteur"),
     sousRoles: strArr(row.sous_roles),
     verified: bool(row.verified),
@@ -78,6 +83,7 @@ export function userFromRow(row: SupabaseRow): UserModel {
     nomCommerce: strOrNull(row.nom_commerce),
     descriptionCommerce: strOrNull(row.description_commerce),
     photoCommerce: strOrNull(row.photo_commerce),
+    photoCommerceV2: parseStoredImage(row.photo_commerce_v2),
     emplacementCommerce: strOrNull(row.emplacement_commerce),
     lat: numOrNull(row.lat),
     lng: numOrNull(row.lng),
@@ -96,6 +102,7 @@ export type LogementModel = {
   prix: number;
   surface: number | null;
   photos: string[];
+  photosV2: (StoredImage | null)[];
   equipements: string[];
   regles: string[];
   disponibleLe: string | null;
@@ -130,6 +137,7 @@ export function logementFromRow(row: SupabaseRow): LogementModel {
     prix: num(row.prix),
     surface: numOrNull(row.surface),
     photos: strArr(row.photos),
+    photosV2: parseStoredImageArr(row.photos_v2),
     equipements: strArr(row.equipements),
     regles: strArr(row.regles),
     disponibleLe: strOrNull(row.disponible_le),
@@ -168,6 +176,7 @@ export type ArticleModel = {
   prix: number;
   negociable: boolean;
   photos: string[];
+  photosV2: (StoredImage | null)[];
   vendeurId: string;
   vendeurNom: string | null;
   vendeurPhoto: string | null;
@@ -196,6 +205,7 @@ export function articleFromRow(row: SupabaseRow): ArticleModel {
     prix: num(row.prix),
     negociable: bool(row.negociable),
     photos: strArr(row.photos),
+    photosV2: parseStoredImageArr(row.photos_v2),
     vendeurId: str(row.vendeur_id),
     vendeurNom: strOrNull(row.vendeur_nom) ?? strOrNull(vendeur.nom),
     vendeurPhoto: strOrNull(row.vendeur_photo) ?? strOrNull(vendeur.photo_url),

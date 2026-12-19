@@ -3,6 +3,8 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { uploadImage } from "@/lib/upload-image";
+import type { StoredImage } from "@/lib/image-config";
 import { PhotoPicker, type PhotoItem } from "@/components/vendeur/photo-picker";
 import { ResultBanner } from "@/components/vendeur/result-banner";
 import { Switch } from "@/components/ui/switch";
@@ -22,6 +24,7 @@ export function EditArticleForm({ article, villes }: { article: ArticleAModifier
   const [negociable, setNegociable] = useState(article.negociable);
   const [accepteAvis, setAccepteAvis] = useState(article.accepteAvis);
   const [existingPhotos, setExistingPhotos] = useState<string[]>(article.photos);
+  const [existingPhotosV2, setExistingPhotosV2] = useState<(StoredImage | null)[]>(article.photosV2);
   const [newPhotos, setNewPhotos] = useState<{ file: File; preview: string }[]>([]);
   const [villesSelectionnees, setVillesSelectionnees] = useState<string[]>(article.ville);
   const [error, setError] = useState<string | null>(null);
@@ -50,6 +53,7 @@ export function EditArticleForm({ article, villes }: { article: ArticleAModifier
   function supprimerPhoto(index: number) {
     if (index < existingPhotos.length) {
       setExistingPhotos((prev) => prev.filter((_, i) => i !== index));
+      setExistingPhotosV2((prev) => prev.filter((_, i) => i !== index));
     } else {
       const i = index - existingPhotos.length;
       setNewPhotos((prev) => prev.filter((_, j) => j !== i));
@@ -93,14 +97,17 @@ export function EditArticleForm({ article, villes }: { article: ArticleAModifier
 
     try {
       const timestamp = Date.now();
-      const nouvellesUrls = await Promise.all(
+      // Double upload, voir le même commentaire dans form-logement.tsx.
+      const nouvelles = await Promise.all(
         newPhotos.map(async ({ file }, i) => {
           const fileName = `${user.id}/${timestamp}_${i}.jpg`;
           const { error: uploadError } = await supabase.storage
             .from(BUCKET_ARTICLES)
             .upload(fileName, file, { upsert: true });
           if (uploadError) throw uploadError;
-          return supabase.storage.from(BUCKET_ARTICLES).getPublicUrl(fileName).data.publicUrl;
+          const url = supabase.storage.from(BUCKET_ARTICLES).getPublicUrl(fileName).data.publicUrl;
+          const v2 = await uploadImage(file, "articles", user.id).catch(() => null);
+          return { url, v2 };
         }),
       );
 
@@ -114,7 +121,8 @@ export function EditArticleForm({ article, villes }: { article: ArticleAModifier
           prix: prixNum,
           negociable,
           accepte_avis: accepteAvis,
-          photos: [...existingPhotos, ...nouvellesUrls],
+          photos: [...existingPhotos, ...nouvelles.map((n) => n.url)],
+          photos_v2: [...existingPhotosV2, ...nouvelles.map((n) => n.v2)],
           ville: villesSelectionnees,
         })
         .eq("id", article.id);

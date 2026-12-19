@@ -17,6 +17,9 @@
 /.next/
 /out/
 
+# images générées par scripts/optimize-images.mjs à partir de images-src/
+/public/img/
+
 # production
 /build
 
