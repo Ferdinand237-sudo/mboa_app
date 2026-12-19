@@ -77,12 +77,16 @@ export function FormArticle({
     const results = await Promise.all(
       newPhotos.map(async ({ file }, i) => {
         const fileName = `${userId}/${timestamp}_${i}.jpg`;
-        const { error: uploadError } = await supabase.storage
-          .from(BUCKET_ARTICLES)
-          .upload(fileName, file, { upsert: true });
-        if (uploadError) throw uploadError;
-        const url = supabase.storage.from(BUCKET_ARTICLES).getPublicUrl(fileName).data.publicUrl;
-        const v2 = await uploadImage(file, "articles", userId).catch(() => null);
+        const [url, v2] = await Promise.all([
+          (async () => {
+            const { error: uploadError } = await supabase.storage
+              .from(BUCKET_ARTICLES)
+              .upload(fileName, file, { upsert: true });
+            if (uploadError) throw uploadError;
+            return supabase.storage.from(BUCKET_ARTICLES).getPublicUrl(fileName).data.publicUrl;
+          })(),
+          uploadImage(file, "articles", userId).catch(() => null),
+        ]);
         return { url, v2 };
       }),
     );

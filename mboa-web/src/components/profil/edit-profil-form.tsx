@@ -83,16 +83,30 @@ export function EditProfilForm({ user }: { user: UserModel }) {
       };
       // Double upload, voir le même commentaire dans form-logement.tsx :
       // ancien pipeline sur le chemin critique (photo_url/photo_commerce,
-      // lus par l'app mobile), nouveau en best-effort (_v2).
-      if (photoProfilFile) {
-        updates.photo_url = await uploadPhoto(photoProfilFile, BUCKET_PROFILS, authUser.id);
-        updates.photo_url_v2 = await uploadImage(photoProfilFile, "profils", authUser.id).catch(() => null);
+      // lus par l'app mobile), nouveau en best-effort (_v2). Les deux photos
+      // (profil/couverture) et leurs deux pipelines chacune sont indépendants :
+      // tout part en parallèle plutôt qu'enchaîné séquentiellement.
+      const [profilResult, couvertureResult] = await Promise.all([
+        photoProfilFile
+          ? Promise.all([
+              uploadPhoto(photoProfilFile, BUCKET_PROFILS, authUser.id),
+              uploadImage(photoProfilFile, "profils", authUser.id).catch(() => null),
+            ])
+          : null,
+        photoCouvertureFile
+          ? Promise.all([
+              uploadPhoto(photoCouvertureFile, BUCKET_BOUTIQUES, authUser.id),
+              uploadImage(photoCouvertureFile, "boutiques", authUser.id).catch(() => null),
+            ])
+          : null,
+      ]);
+      if (profilResult) {
+        updates.photo_url = profilResult[0];
+        updates.photo_url_v2 = profilResult[1];
       }
-      if (photoCouvertureFile) {
-        updates.photo_commerce = await uploadPhoto(photoCouvertureFile, BUCKET_BOUTIQUES, authUser.id);
-        updates.photo_commerce_v2 = await uploadImage(photoCouvertureFile, "boutiques", authUser.id).catch(
-          () => null,
-        );
+      if (couvertureResult) {
+        updates.photo_commerce = couvertureResult[0];
+        updates.photo_commerce_v2 = couvertureResult[1];
       }
       const { error: updateError } = await supabase.from("users").update(updates).eq("id", authUser.id);
       if (updateError) throw updateError;

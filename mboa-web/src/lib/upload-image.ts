@@ -3,7 +3,7 @@
 // serveur, zéro transformation Vercel. Voir SmartImage / UploadedImage pour
 // l'affichage.
 import { createClient } from "@/lib/supabase/client";
-import { IMAGES_BUCKET, MAX_INPUT_SIZE, type StoredImage, type StoredImageVariant } from "@/lib/image-config";
+import { IMAGES_BUCKET, MAX_INPUT_SIZE, type StoredImage } from "@/lib/image-config";
 import { processImage } from "@/lib/image-variants";
 
 export async function uploadImage(file: File, folder: string, ownerId: string): Promise<StoredImage> {
@@ -20,16 +20,30 @@ export async function uploadImage(file: File, folder: string, ownerId: string): 
   const ext = format === "webp" ? "webp" : "jpg";
   const contentType = format === "webp" ? "image/webp" : "image/jpeg";
 
-  const uploaded: StoredImageVariant[] = [];
-  for (const { width: variantWidth, blob } of variants) {
-    const path = `${folder}/${ownerId}/${id}/${variantWidth}.${ext}`;
-    const { error } = await supabase.storage.from(IMAGES_BUCKET).upload(path, blob, {
-      contentType,
-      upsert: false,
-    });
-    if (error) throw error;
-    uploaded.push({ width: variantWidth, path });
-  }
+  // image-variants.ts réutilise le même Blob pour les largeurs cibles qui
+  // coïncident une fois bornées à la taille réelle (photo déjà petite) :
+  // on détecte cette identité par référence pour n'uploader ce contenu
+  // qu'une seule fois, plusieurs entrées `variants` pointant alors vers le
+  // même chemin — en parallèle pour les contenus réellement distincts.
+  const pathByBlob = new Map<Blob, Promise<string>>();
+  const uploaded = await Promise.all(
+    variants.map(async ({ width: variantWidth, blob }) => {
+      let pathPromise = pathByBlob.get(blob);
+      if (!pathPromise) {
+        pathPromise = (async () => {
+          const path = `${folder}/${ownerId}/${id}/${variantWidth}.${ext}`;
+          const { error } = await supabase.storage.from(IMAGES_BUCKET).upload(path, blob, {
+            contentType,
+            upsert: false,
+          });
+          if (error) throw error;
+          return path;
+        })();
+        pathByBlob.set(blob, pathPromise);
+      }
+      return { width: variantWidth, path: await pathPromise };
+    }),
+  );
 
   return { id, width, height, format, variants: uploaded };
 }

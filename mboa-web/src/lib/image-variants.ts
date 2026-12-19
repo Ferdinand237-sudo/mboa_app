@@ -54,21 +54,35 @@ export async function processImage(file: File): Promise<ProcessedImage> {
   const format: "webp" | "jpeg" = (await supportsWebpEncoding()) ? "webp" : "jpeg";
 
   try {
-    const variants: ImageVariantBlob[] = [];
-    for (const targetWidth of VARIANT_WIDTHS) {
-      const effectiveWidth = Math.min(targetWidth, originalWidth);
-      const effectiveHeight = Math.round((effectiveWidth / originalWidth) * originalHeight);
+    // Le fichier arrive déjà recadré à 1200px max côté sélection (voir
+    // compresserImage dans photo-picker.tsx) : plusieurs largeurs cibles
+    // tombent donc souvent sur la même largeur effective une fois bornées
+    // par originalWidth (ex. 1080 et 1600 qui donnent toutes les deux
+    // originalWidth sur une photo déjà à 900px). On ne encode qu'une fois
+    // par largeur effective distincte, et on réutilise le même blob pour
+    // les largeurs cibles qui coïncident — moitié moins d'encodages/uploads
+    // dans le cas courant (photo de téléphone en portrait).
+    const effectiveWidths = VARIANT_WIDTHS.map((w) => Math.min(w, originalWidth));
+    const uniqueWidths = [...new Set(effectiveWidths)];
 
-      const canvas = document.createElement("canvas");
-      canvas.width = effectiveWidth;
-      canvas.height = effectiveHeight;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) throw new Error("Contexte canvas indisponible.");
-      ctx.drawImage(bitmap, 0, 0, effectiveWidth, effectiveHeight);
+    const uniqueBlobs = await Promise.all(
+      uniqueWidths.map(async (effectiveWidth) => {
+        const effectiveHeight = Math.round((effectiveWidth / originalWidth) * originalHeight);
+        const canvas = document.createElement("canvas");
+        canvas.width = effectiveWidth;
+        canvas.height = effectiveHeight;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) throw new Error("Contexte canvas indisponible.");
+        ctx.drawImage(bitmap, 0, 0, effectiveWidth, effectiveHeight);
+        return encodeCanvas(canvas, format);
+      }),
+    );
+    const blobByEffectiveWidth = new Map(uniqueWidths.map((w, i) => [w, uniqueBlobs[i]]));
 
-      const blob = await encodeCanvas(canvas, format);
-      variants.push({ width: targetWidth, blob });
-    }
+    const variants: ImageVariantBlob[] = VARIANT_WIDTHS.map((targetWidth, i) => ({
+      width: targetWidth,
+      blob: blobByEffectiveWidth.get(effectiveWidths[i])!,
+    }));
 
     return { width: originalWidth, height: originalHeight, format, variants };
   } finally {
