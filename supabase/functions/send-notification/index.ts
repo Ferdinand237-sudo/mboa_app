@@ -69,7 +69,7 @@ if (WEB_PUSH_ACTIF) {
   }
 }
 console.error("vapidSetupOk pour cette instance:", vapidSetupOk);
-// redeploy-marker: force un cold start pour relire les secrets mis à jour (v2)
+// redeploy-marker: force un cold start pour relire les secrets mis à jour (v3)
 
 const supabaseAdmin = createClient(
   Deno.env.get("SUPABASE_URL")!,
