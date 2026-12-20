@@ -1,33 +1,36 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import { Switch } from "@/components/ui/switch";
+import {
+  activerNotificationsPush,
+  desactiverNotificationsPush,
+  estAbonneAuxPush,
+  pushSupporte,
+} from "@/lib/push-subscribe";
 
-const KEY = "mboa_notifications_activees";
+// Abonnement/désabonnement Web Push réel (voir lib/push-subscribe.ts) :
+// remplace l'ancien bouton décoratif qui ne faisait que lire/écrire
+// localStorage sans rien déclencher côté navigateur.
+export function NotificationToggle({ userId }: { userId: string }) {
+  const [value, setValue] = useState(false);
+  const [loading, setLoading] = useState(false);
 
-function subscribe(callback: () => void) {
-  window.addEventListener("storage", callback);
-  return () => window.removeEventListener("storage", callback);
-}
-function getSnapshot() {
-  const v = window.localStorage.getItem(KEY);
-  return v === null ? true : v === "true";
-}
-function getServerSnapshot() {
-  return true;
-}
+  useEffect(() => {
+    estAbonneAuxPush().then(setValue);
+  }, []);
 
-// Miroir de _basculerNotifications (profil_screen.dart) : SharedPreferences
-// devient localStorage côté web.
-export function NotificationToggle() {
-  const stored = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
-  const [override, setOverride] = useState<boolean | null>(null);
-  const value = override ?? stored;
-
-  function toggle(next: boolean) {
-    window.localStorage.setItem(KEY, String(next));
-    setOverride(next);
+  async function toggle(next: boolean) {
+    if (!pushSupporte() || loading) return;
+    setLoading(true);
+    if (next) {
+      setValue(await activerNotificationsPush(userId));
+    } else {
+      await desactiverNotificationsPush();
+      setValue(false);
+    }
+    setLoading(false);
   }
 
-  return <Switch checked={value} onChange={toggle} />;
+  return <Switch checked={value} onChange={toggle} disabled={loading} />;
 }

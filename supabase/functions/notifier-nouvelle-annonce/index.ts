@@ -5,12 +5,15 @@
 // (table alertes_recherche) correspond à la nouvelle annonce.
 //
 // Mêmes secrets que send-notification : FIREBASE_PROJECT_ID et
-// FIREBASE_SERVICE_ACCOUNT_JSON.
+// FIREBASE_SERVICE_ACCOUNT_JSON, plus WEBHOOK_SHARED_SECRET (même valeur
+// que le secret Vault webhook_shared_secret lu par notifier_nouvelle_annonce())
+// pour rejeter tout appel qui ne vient pas du trigger SQL.
 
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { GoogleAuth } from "npm:google-auth-library@9";
 
+const WEBHOOK_SHARED_SECRET = (Deno.env.get("WEBHOOK_SHARED_SECRET") ?? "").trim();
 const FIREBASE_PROJECT_ID = Deno.env.get("FIREBASE_PROJECT_ID") ?? "";
 const FIREBASE_SERVICE_ACCOUNT = JSON.parse(
   Deno.env.get("FIREBASE_SERVICE_ACCOUNT_JSON") ?? "{}",
@@ -86,6 +89,10 @@ function correspond(
 }
 
 serve(async (req) => {
+  if (!WEBHOOK_SHARED_SECRET || req.headers.get("x-webhook-secret") !== WEBHOOK_SHARED_SECRET) {
+    return new Response(JSON.stringify({ error: "unauthorized" }), { status: 401 });
+  }
+
   try {
     const payload = await req.json();
     const table: string = payload.table;

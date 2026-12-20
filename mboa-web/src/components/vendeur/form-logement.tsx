@@ -148,12 +148,16 @@ export function FormLogement({
     const results = await Promise.all(
       newPhotos.map(async ({ file }, i) => {
         const fileName = `${userId}/${timestamp}_${i}.jpg`;
-        const { error: uploadError } = await supabase.storage
-          .from(BUCKET_LOGEMENTS)
-          .upload(fileName, file, { upsert: true });
-        if (uploadError) throw uploadError;
-        const url = supabase.storage.from(BUCKET_LOGEMENTS).getPublicUrl(fileName).data.publicUrl;
-        const v2 = await uploadImage(file, "logements", userId).catch(() => null);
+        const [url, v2] = await Promise.all([
+          (async () => {
+            const { error: uploadError } = await supabase.storage
+              .from(BUCKET_LOGEMENTS)
+              .upload(fileName, file, { upsert: true });
+            if (uploadError) throw uploadError;
+            return supabase.storage.from(BUCKET_LOGEMENTS).getPublicUrl(fileName).data.publicUrl;
+          })(),
+          uploadImage(file, "logements", userId).catch(() => null),
+        ]);
         return { url, v2 };
       }),
     );

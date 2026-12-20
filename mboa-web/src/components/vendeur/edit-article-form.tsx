@@ -101,12 +101,16 @@ export function EditArticleForm({ article, villes }: { article: ArticleAModifier
       const nouvelles = await Promise.all(
         newPhotos.map(async ({ file }, i) => {
           const fileName = `${user.id}/${timestamp}_${i}.jpg`;
-          const { error: uploadError } = await supabase.storage
-            .from(BUCKET_ARTICLES)
-            .upload(fileName, file, { upsert: true });
-          if (uploadError) throw uploadError;
-          const url = supabase.storage.from(BUCKET_ARTICLES).getPublicUrl(fileName).data.publicUrl;
-          const v2 = await uploadImage(file, "articles", user.id).catch(() => null);
+          const [url, v2] = await Promise.all([
+            (async () => {
+              const { error: uploadError } = await supabase.storage
+                .from(BUCKET_ARTICLES)
+                .upload(fileName, file, { upsert: true });
+              if (uploadError) throw uploadError;
+              return supabase.storage.from(BUCKET_ARTICLES).getPublicUrl(fileName).data.publicUrl;
+            })(),
+            uploadImage(file, "articles", user.id).catch(() => null),
+          ]);
           return { url, v2 };
         }),
       );

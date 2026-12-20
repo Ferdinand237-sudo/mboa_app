@@ -208,7 +208,7 @@ export function ProfilConnected({ user, stats }: { user: UserModel; stats: Profi
             iconColorClass="text-mboa-secondary"
             iconBgClass="bg-mboa-secondary/12"
             label="Notifications"
-            trailing={<NotificationToggle />}
+            trailing={<NotificationToggle userId={user.id} />}
           />
           <MenuItem
             icon={<ShieldIcon />}
