@@ -34,11 +34,15 @@ export async function estAbonneAuxPush(): Promise<boolean> {
   }
 }
 
-export async function activerNotificationsPush(userId: string): Promise<boolean> {
-  if (!pushSupporte()) return false;
+export async function activerNotificationsPush(
+  userId: string,
+): Promise<{ ok: boolean; erreur?: string }> {
+  if (!pushSupporte()) return { ok: false, erreur: "API Push non supportée par ce navigateur." };
 
   const permission = await Notification.requestPermission();
-  if (permission !== "granted") return false;
+  if (permission !== "granted") {
+    return { ok: false, erreur: `Permission navigateur refusée (${permission}).` };
+  }
 
   try {
     const registration = await navigator.serviceWorker.register("/sw.js");
@@ -51,7 +55,9 @@ export async function activerNotificationsPush(userId: string): Promise<boolean>
       }));
 
     const json = subscription.toJSON();
-    if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) return false;
+    if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) {
+      return { ok: false, erreur: "Abonnement navigateur incomplet (endpoint/clés manquants)." };
+    }
 
     const supabase = createClient();
     const { error } = await supabase.from("push_subscriptions").upsert(
@@ -64,9 +70,10 @@ export async function activerNotificationsPush(userId: string): Promise<boolean>
       },
       { onConflict: "endpoint" },
     );
-    return !error;
-  } catch {
-    return false;
+    if (error) return { ok: false, erreur: `Erreur base de données : ${error.message}` };
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, erreur: e instanceof Error ? e.message : String(e) };
   }
 }
 

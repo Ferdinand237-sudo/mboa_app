@@ -24,7 +24,14 @@ export function NotificationToggle({ userId }: { userId: string }) {
     if (!pushSupporte() || loading) return;
     setLoading(true);
     if (next) {
-      setValue(await activerNotificationsPush(userId));
+      const resultat = await activerNotificationsPush(userId);
+      setValue(resultat.ok);
+      if (!resultat.ok) {
+        // TODO(diagnostic temporaire) : alerte visible pour identifier la
+        // cause exacte d'échec d'abonnement sur iPhone, à retirer une fois
+        // confirmé en production.
+        window.alert(`Échec de l'activation des notifications :\n${resultat.erreur}`);
+      }
     } else {
       await desactiverNotificationsPush();
       setValue(false);
