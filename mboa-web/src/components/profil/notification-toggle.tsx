@@ -27,10 +27,7 @@ export function NotificationToggle({ userId }: { userId: string }) {
       const resultat = await activerNotificationsPush(userId);
       setValue(resultat.ok);
       if (!resultat.ok) {
-        // TODO(diagnostic temporaire) : alerte visible pour identifier la
-        // cause exacte d'échec d'abonnement sur iPhone, à retirer une fois
-        // confirmé en production.
-        window.alert(`Échec de l'activation des notifications :\n${resultat.erreur}`);
+        console.error("Échec de l'activation des notifications push:", resultat.erreur);
       }
     } else {
       await desactiverNotificationsPush();

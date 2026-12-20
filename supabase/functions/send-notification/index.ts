@@ -45,17 +45,6 @@ const VAPID_PRIVATE_KEY = (Deno.env.get("VAPID_PRIVATE_KEY") ?? "").trim();
 const VAPID_SUBJECT = (Deno.env.get("VAPID_SUBJECT") ?? "").trim();
 const WEB_PUSH_ACTIF = VAPID_PUBLIC_KEY !== "" && VAPID_PRIVATE_KEY !== "" && VAPID_SUBJECT !== "";
 
-// TODO(diagnostic temporaire) : dump de la clé publique VAPID telle que lue
-// par CETTE instance (longueur + codes de caractères aux extrémités), pour
-// détecter un caractère invisible qui survivrait à .trim() et expliquer
-// pourquoi certains appels échouent avec "65 bytes" et d'autres non.
-console.error("VAPID_PUBLIC_KEY dump:", JSON.stringify({
-  length: VAPID_PUBLIC_KEY.length,
-  first10Codes: [...VAPID_PUBLIC_KEY.slice(0, 10)].map((c) => c.charCodeAt(0)),
-  last10Codes: [...VAPID_PUBLIC_KEY.slice(-10)].map((c) => c.charCodeAt(0)),
-  value: VAPID_PUBLIC_KEY,
-}));
-
 let vapidSetupOk = false;
 if (WEB_PUSH_ACTIF) {
   try {
@@ -68,8 +57,6 @@ if (WEB_PUSH_ACTIF) {
     console.error("VAPID invalide, Web Push désactivé:", e);
   }
 }
-console.error("vapidSetupOk pour cette instance:", vapidSetupOk);
-// redeploy-marker: force un cold start pour relire les secrets mis à jour (v3)
 
 const supabaseAdmin = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -135,33 +122,6 @@ async function envoyerWebPushUtilisateur(
   const resultats = [];
   for (const abonnement of abonnements ?? []) {
     try {
-      // TODO(diagnostic temporaire) : inspecter le JWT VAPID réellement
-      // généré (aud/sub/exp/alg) avant envoi, pour confirmer si Apple rejette
-      // à cause d'une réclamation invalide plutôt qu'un problème réseau.
-      try {
-        const details = webpush.generateRequestDetails(
-          { endpoint: abonnement.endpoint, keys: { p256dh: abonnement.p256dh, auth: abonnement.auth } },
-          payload,
-          {
-            vapidDetails: {
-              subject: VAPID_SUBJECT,
-              publicKey: VAPID_PUBLIC_KEY,
-              privateKey: VAPID_PRIVATE_KEY,
-            },
-          },
-        );
-        console.error("VAPID headers diagnostic:", JSON.stringify({
-          headersKeys: Object.keys(details.headers),
-          authorization: details.headers.Authorization,
-          endpoint: abonnement.endpoint,
-          vapidSubjectUsed: VAPID_SUBJECT,
-          vapidPublicKeyLength: VAPID_PUBLIC_KEY.length,
-          now: new Date().toISOString(),
-        }));
-      } catch (diagErr) {
-        console.error("Impossible de générer le détail de requête pour diagnostic:", String(diagErr));
-      }
-
       await webpush.sendNotification(
         {
           endpoint: abonnement.endpoint,
@@ -171,26 +131,12 @@ async function envoyerWebPushUtilisateur(
       );
       resultats.push({ endpoint: abonnement.endpoint, sent: true });
     } catch (e) {
-      const err = e as { statusCode?: number; body?: string; headers?: unknown };
-      // TODO(diagnostic temporaire) : remonter le détail complet de l'échec
-      // Apple Web Push (statusCode/body masqués par String(e)), à retirer une
-      // fois la cause confirmée.
-      console.error("Web Push échec:", JSON.stringify({
-        statusCode: err.statusCode,
-        body: err.body,
-        headers: err.headers,
-        message: String(e),
-      }));
+      const err = e as { statusCode?: number; body?: string };
+      console.error("Web Push échec:", err.statusCode, err.body ?? String(e));
       if (err.statusCode === 404 || err.statusCode === 410) {
         await supabaseAdmin.from("push_subscriptions").delete().eq("endpoint", abonnement.endpoint);
       }
-      resultats.push({
-        endpoint: abonnement.endpoint,
-        sent: false,
-        error: String(e),
-        statusCode: err.statusCode,
-        body: err.body,
-      });
+      resultats.push({ endpoint: abonnement.endpoint, sent: false, error: String(e) });
     }
   }
   return resultats;
